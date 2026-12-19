@@ -40,3 +40,9 @@ yarn-error.log*
 # supabase local
 supabase/.temp
 supabase/.branches
+
+# android signing / build outputs
+*.keystore
+*.jks
+keystore.properties
+/dist/
