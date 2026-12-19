@@ -76,10 +76,17 @@
 
 ## External configuration still to consider
 
-1. Production deploy: set env vars in the hosting provider with `NEXT_PUBLIC_SITE_URL=https://<domain>`, add `https://<domain>/auth/callback` + `/reset-password` to Supabase Auth redirect URLs (and update `supabase/config.jsonc` / push config).
-2. Optional: configure custom SMTP for invites/password resets (default Supabase mailer has strict rate limits).
-3. Optional: schedule `refresh_overdue_tasks()` and `notify_due_soon_tasks()` with `pg_cron` (SQL in README).
-4. Git repo has no commits yet — commit when ready (`.env.local`, `supabase/.temp` are ignored).
+1. Optional: configure custom SMTP for invites/password resets (default Supabase mailer has strict rate limits).
+2. Optional: schedule `refresh_overdue_tasks()` and `notify_due_soon_tasks()` with `pg_cron` (SQL in README).
+3. Android release keystore backup and credentials are stored outside the repo at `C:\Users\Inomjon\Documents\AndroDex-Secrets\` (never commit; losing them prevents updating installed APKs).
+4. Vercel Hobby plan is for non-commercial use; upgrade to Pro if/when AndroDex becomes commercial.
+
+## Android APK
+
+- Capacitor 9 wrapper `android/` loads `https://androdex.vercel.app` (online-only); offline shows `capacitor-web/offline.html`.
+- GitHub Actions workflow `.github/workflows/android-apk.yml` builds signed release APKs when a `v*` tag is pushed or manually dispatched.
+- **v1.0.0 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.0/androdex-1.0.0.apk (1.04 MB, signed, `versionName 1.0.0`, `applicationId uz.androdex.app`).
+- Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
 
 ## Known limitations (by design)
 

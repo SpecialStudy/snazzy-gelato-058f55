@@ -218,6 +218,20 @@ Do **not** run the SQL suite against production.
 5. `next.config.ts` sets security headers and traces `src/assets/fonts/**/*` into the `/api/reports` serverless bundle so PDF font embedding works after deployment.
 6. Verify the smoke checklist below.
 
+### Android APK (GitHub Actions)
+
+`android/` is a Capacitor 9 wrapper that loads the online-only production app (`https://androdex.vercel.app`) inside a WebView (`capacitor.config.ts`). When the device is offline, Capacitor shows `capacitor-web/offline.html` with a retry button. Camera (`<input capture>`) and GPS geolocation permissions are declared in `AndroidManifest.xml` and requested by Capacitor at runtime.
+
+Build a signed release APK with `.github/workflows/android-apk.yml`:
+
+- **Latest APK (v1.0.0):** [androdex-1.0.0.apk](https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.0/androdex-1.0.0.apk) — release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
+
+- **Manual build:** Actions → *Android APK* → *Run workflow* (`version_name`, `version_code`). APK is uploaded as artifact `androdex-apk-<version>`.
+- **Release build:** push a tag `v1.0.0` (or later). The workflow builds with that version name, attaches `androdex-<version>.apk` to a GitHub Release, and sets `versionCode` from the tag timestamp.
+- **Required repository secrets:** `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (release signing keystore — never committed; keep a safe backup).
+- **Updates:** web changes go live without rebuilding the APK (the WebView loads the deployed site). APK rebuild is only needed for native changes (icon, permissions, wrapper config) and must use the same keystore plus a higher `version_code`.
+- **Install on phone:** download the APK from the GitHub Release/artifact link and allow installing from unknown sources.
+
 ### Smoke checklist
 
 - [ ] Login/logout, locale switch (uz/ru/en), theme switch and persistence across reload.
