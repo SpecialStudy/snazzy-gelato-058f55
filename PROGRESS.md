@@ -1,8 +1,10 @@
 # AndroDex — build status
 
-> Last updated: 2026-12-19. Implementation is complete and a hosted Supabase
-> project has been provisioned, migrated, seeded with the first super admin, and
-> verified. See `README.md` for setup and the smoke checklist.
+> Last updated: 2026-12-19. Implementation is complete, hosted on Vercel
+> (https://androdex.vercel.app), backed by a hosted Supabase project
+> (provisioned, migrated, seeded with the first super admin, verified).
+> See `README.md` for setup and the smoke checklist. The app is online-only
+> (no offline mode).
 
 ## State: live Supabase project configured
 
@@ -14,7 +16,18 @@
 | Production build | `npm run build` | succeeded (Next.js 16.5.3, Turbopack); 25 routes |
 | SQL RLS suite | `supabase/tests/rls.test.sql` on hosted project | **passed** (all assertions, rolled back) |
 | Auth smoke | Supabase JS sign-in + RLS | passed; signups blocked; anon reads denied |
-| Dev server | `npm run dev` → http://localhost:3100 | ready |
+| Dev server | `npm run dev` → http://localhost:3100 | stopped (not running) |
+| Production (web) | https://androdex.vercel.app | deployed; login works from external browser |
+
+### Vercel deployment
+
+- Project: `just-me-98db/androdex` (Vercel CLI 69.5.1, logged in as `specialstudy`), Hobby plan, region `iad1`.
+- Production URL: **https://androdex.vercel.app** (HTTPS, required for GPS/camera).
+- Env vars set for Production: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Config), `SUPABASE_SERVICE_ROLE_KEY` (Secret), `NEXT_PUBLIC_SITE_URL=https://androdex.vercel.app`.
+- GitHub auto-deploy is not connected (Vercel could not access the repo); deploy with `vercel --prod --yes` from the repo root.
+- Vercel CLI added `VERCEL_OIDC_TOKEN` to `.env.local` (gitignored) and `.vercel/` is created locally (gitignored).
+- Vercel plugin and skills are installed in OpenCode (`vercel-plugin`); Vercel MCP is configured by the plugin but still needs `/mcps` authentication.
+- Supabase Auth Site URL / redirect URLs updated to the Vercel production URL (plus localhost:3100 for dev).
 
 ### Hosted Supabase project
 
@@ -22,7 +35,7 @@
 - URL: `https://naruhoyuwmgrzryvvtam.supabase.co`
 - `.env.local` is populated (URL, anon key, service role key, `NEXT_PUBLIC_SITE_URL=http://localhost:3100`). It is gitignored — never commit or share it.
 - All **7** migrations applied via `supabase db push` (including `20260101000600_fix_review_task_enum_cast.sql`).
-- Auth config pushed via `supabase config push`: signups **disabled**, min password length 8, Site URL `http://localhost:3100`, redirect URLs `/auth/callback` and `/reset-password`.
+- Auth config pushed via `supabase config push`: signups **disabled**, min password length 8, Site URL `https://androdex.vercel.app`, redirect URLs include production `/auth/callback`, `/reset-password` and the localhost:3100 dev URLs.
 - First super admin created: `admin@androdex.app` (display name "AndroDex Admin"). Password is stored in `supabase/.temp/admin-credentials.txt` (gitignored). Change it after first login via Settings → Security.
 - DB password for CLI `db push` is in `supabase/.temp/db-password.txt` (gitignored).
 - Local Supabase config lives in `supabase/config.jsonc` (generated with `supabase init`, pulled from remote then edited). Port **3100** is used because a separate OpenHR app already occupies port 3000 on this machine. The existing OpenHR project (`jdldatdnarkfgmgtbnby`, tables `announcements`, `outreach_*`, etc.) was **not modified**.

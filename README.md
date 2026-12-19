@@ -201,6 +201,16 @@ Do **not** run the SQL suite against production.
 
 ## Deployment
 
+### Current hosted deployment
+
+- **Production URL:** https://androdex.vercel.app (Vercel project `just-me-98db/androdex`, Hobby plan, region `iad1`).
+- Vercel env vars (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Config), `SUPABASE_SERVICE_ROLE_KEY` (Secret), `NEXT_PUBLIC_SITE_URL=https://androdex.vercel.app`.
+- Supabase Auth Site URL is `https://androdex.vercel.app`; redirect URLs include `https://androdex.vercel.app/auth/callback`, `/reset-password`, plus the `localhost:3100` dev URLs.
+- Deploy manually from the repo root: `vercel --prod --yes` (use `%APPDATA%\npm\vercel.cmd` in PowerShell if script execution is blocked).
+- Vercel GitHub auto-deploy is not connected yet; the code is pushed to GitHub and the APK workflow will build from there.
+
+### Deploying elsewhere
+
 1. Push the repository to your Git host and import it in Vercel (or run `npm run build && npm run start` on any Node 20.9+ host).
 2. Set the environment variables from the table above in the hosting provider (`NEXT_PUBLIC_SITE_URL` = production origin).
 3. Apply all migrations to the production Supabase project and update Auth URL Configuration.

@@ -186,11 +186,13 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://localhost:3100",
+    "site_url": "https://androdex.vercel.app",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
     "additional_redirect_urls": [
+      "https://androdex.vercel.app/auth/callback",
+      "https://androdex.vercel.app/reset-password",
       "http://localhost:3100/auth/callback",
       "http://localhost:3100/reset-password"
     ],
