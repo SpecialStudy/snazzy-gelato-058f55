@@ -19,9 +19,9 @@ import {
   FileBarChart,
   Globe,
   LayoutDashboard,
+  LayoutGrid,
   ListChecks,
   LogOut,
-  Menu,
   Monitor,
   Moon,
   ScrollText,
@@ -40,13 +40,13 @@ import { BrandMark } from '@/components/brand';
 import { signOutAction } from '@/actions/auth';
 import { updateLocaleAction, updateThemeAction } from '@/actions/preferences';
 import { createClient } from '@/lib/supabase/client';
-import type { Dictionary, TranslationKey } from '@/i18n';
+import type { Dictionary } from '@/i18n';
 import type { Locale, UserRole } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
   href: string;
-  labelKey: TranslationKey;
+  labelKey: keyof Dictionary['nav'];
   icon: LucideIcon;
   roles: UserRole[];
   section: 'main' | 'manage' | 'system';
@@ -56,25 +56,25 @@ const ALL: UserRole[] = ['super_admin', 'store_admin', 'employee'];
 const ADMINS: UserRole[] = ['super_admin', 'store_admin'];
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard, roles: ALL, section: 'main' },
-  { href: '/tasks', labelKey: 'nav.tasks', icon: ListChecks, roles: ALL, section: 'main' },
-  { href: '/attendance', labelKey: 'nav.attendance', icon: Clock, roles: ALL, section: 'main' },
-  { href: '/plans', labelKey: 'nav.plans', icon: Target, roles: ALL, section: 'main' },
-  { href: '/performance', labelKey: 'nav.performance', icon: TrendingUp, roles: ALL, section: 'main' },
-  { href: '/bonuses', labelKey: 'nav.bonuses', icon: Wallet, roles: ALL, section: 'main' },
-  { href: '/notifications', labelKey: 'nav.notifications', icon: Bell, roles: ALL, section: 'main' },
-  { href: '/stores', labelKey: 'nav.stores', icon: Store, roles: ADMINS, section: 'manage' },
-  { href: '/employees', labelKey: 'nav.employees', icon: Users, roles: ADMINS, section: 'manage' },
-  { href: '/approvals', labelKey: 'nav.approvals', icon: BadgeCheck, roles: ADMINS, section: 'manage' },
-  { href: '/reports', labelKey: 'nav.reports', icon: FileBarChart, roles: ADMINS, section: 'manage' },
-  { href: '/audit', labelKey: 'nav.audit', icon: ScrollText, roles: ['super_admin'], section: 'system' },
-  { href: '/settings', labelKey: 'nav.settings', icon: Settings, roles: ALL, section: 'system' },
+  { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ALL, section: 'main' },
+  { href: '/tasks', labelKey: 'tasks', icon: ListChecks, roles: ALL, section: 'main' },
+  { href: '/attendance', labelKey: 'attendance', icon: Clock, roles: ALL, section: 'main' },
+  { href: '/plans', labelKey: 'plans', icon: Target, roles: ALL, section: 'main' },
+  { href: '/performance', labelKey: 'performance', icon: TrendingUp, roles: ALL, section: 'main' },
+  { href: '/bonuses', labelKey: 'bonuses', icon: Wallet, roles: ALL, section: 'main' },
+  { href: '/notifications', labelKey: 'notifications', icon: Bell, roles: ALL, section: 'main' },
+  { href: '/stores', labelKey: 'stores', icon: Store, roles: ADMINS, section: 'manage' },
+  { href: '/employees', labelKey: 'employees', icon: Users, roles: ADMINS, section: 'manage' },
+  { href: '/approvals', labelKey: 'approvals', icon: BadgeCheck, roles: ADMINS, section: 'manage' },
+  { href: '/reports', labelKey: 'reports', icon: FileBarChart, roles: ADMINS, section: 'manage' },
+  { href: '/audit', labelKey: 'audit', icon: ScrollText, roles: ['super_admin'], section: 'system' },
+  { href: '/settings', labelKey: 'settings', icon: Settings, roles: ALL, section: 'system' },
 ];
 
-const SECTION_LABEL: Record<NavItem['section'], TranslationKey> = {
-  main: 'nav.sectionMain',
-  manage: 'nav.sectionManage',
-  system: 'nav.sectionSystem',
+const SECTION_LABEL: Record<NavItem['section'], keyof Dictionary['nav']> = {
+  main: 'sectionMain',
+  manage: 'sectionManage',
+  system: 'sectionSystem',
 };
 
 export interface ShellUser {
@@ -82,6 +82,14 @@ export interface ShellUser {
   fullName: string;
   email: string;
   role: UserRole;
+}
+
+function initials(name: string): string {
+  return name.trim().slice(0, 2).toUpperCase() || 'AD';
+}
+
+function matchesPath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function AppShell({
@@ -98,7 +106,11 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  // The sheet is tied to the path it was opened on, so navigation closes it
+  // without a post-render state reset effect.
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
+  const mobileOpen = mobileOpenPath === pathname;
+  const setMobileOpen = (open: boolean) => setMobileOpenPath(open ? pathname : null);
   const [unread, setUnread] = useState(initialUnread);
   const [previousInitialUnread, setPreviousInitialUnread] = useState(initialUnread);
 
@@ -115,12 +127,13 @@ export function AppShell({
       const { count } = await supabase
         .from('notifications')
         .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
         .eq('is_read', false);
       if (typeof count === 'number') setUnread(count);
     } catch {
       /* non-critical */
     }
-  }, []);
+  }, [user.id]);
 
   useEffect(() => {
     const onChange = () => void refreshUnread();
@@ -148,167 +161,544 @@ export function AppShell({
     };
   }, [user.id, refreshUnread]);
 
+  // Lock page scroll while the mobile sheet is open.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [mobileOpen]);
+
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
   const sections: Array<NavItem['section']> = ['main', 'manage', 'system'];
+  const isAdmin = user.role !== 'employee';
 
-  const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between px-5">
-        <Link href="/dashboard" className="inline-flex items-center gap-2.5">
-          <BrandMark />
-          <span className="flex flex-col leading-tight">
-            <span className="text-[15px] font-bold tracking-tight">AndroDex</span>
-            <span className="text-[10px] font-medium text-muted">{dict.roles[user.role]}</span>
-          </span>
-        </Link>
-        <button
-          type="button"
-          className="rounded-lg p-1.5 text-muted hover:bg-surface-3 lg:hidden"
-          onClick={() => setMobileOpen(false)}
-          aria-label={dict.common.close}
-        >
-          <X className="size-5" aria-hidden />
-        </button>
-      </div>
+  const currentItem = visibleItems.find((item) => matchesPath(pathname, item.href));
+  const pageTitle =
+    currentItem?.labelKey === 'dashboard'
+      ? dict.nav.home
+      : currentItem
+        ? dict.nav[currentItem.labelKey]
+        : pathname.startsWith('/profile')
+          ? dict.nav.profile
+          : dict.brand.appName;
 
-      <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
-        {sections.map((section) => {
-          const items = visibleItems.filter((item) => item.section === section);
-          if (items.length === 0) return null;
-          return (
-            <div key={section} className="mt-4 first:mt-1">
-              <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-wider text-muted uppercase">
-                {dict.nav[SECTION_LABEL[section].replace('nav.', '') as 'sectionMain' | 'sectionManage' | 'sectionSystem']}
-              </p>
-              <ul className="space-y-0.5">
-                {items.map((item) => {
-                  const active =
-                    pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  const label = dict.nav[
-                    item.labelKey.replace('nav.', '') as keyof Dictionary['nav']
-                  ] as string;
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => setMobileOpen(false)}
-                        className={cn(
-                          'group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                          active
-                            ? 'bg-primary-soft text-primary'
-                            : 'text-muted hover:bg-surface-3 hover:text-foreground',
-                        )}
-                      >
-                        <item.icon className="size-[18px] shrink-0" aria-hidden />
-                        <span className="flex-1 truncate">{label}</span>
-                        {item.href === '/notifications' && unread > 0 && (
-                          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            {unread > 99 ? '99+' : unread}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
-            {user.fullName.slice(0, 2).toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user.fullName}</p>
-            <p className="truncate text-[11px] text-muted">{user.email}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  const isTabRoute =
+    matchesPath(pathname, '/dashboard') ||
+    matchesPath(pathname, '/tasks') ||
+    matchesPath(pathname, '/attendance') ||
+    (isAdmin ? matchesPath(pathname, '/employees') : matchesPath(pathname, '/plans'));
 
   return (
-    <div className="min-h-dvh">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border bg-surface lg:block">
-        {sidebar}
+    <div className="min-h-dvh bg-background">
+      {/* Desktop sidebar — dark command rail */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col overflow-hidden bg-[#0a1020] text-slate-100 lg:flex">
+        <div
+          className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-indigo-500/25 blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-sky-500/10 blur-3xl"
+          aria-hidden
+        />
+        <div className="relative flex h-16 shrink-0 items-center gap-2.5 px-5">
+          <Link href="/dashboard" className="inline-flex items-center gap-2.5">
+            <BrandMark className="size-9" />
+            <span className="flex flex-col leading-tight">
+              <span className="text-[16px] font-bold tracking-tight text-white">AndroDex</span>
+              <span className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
+                {dict.roles[user.role]}
+              </span>
+            </span>
+          </Link>
+        </div>
+
+        <nav className="scrollbar-thin relative flex-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
+          {sections.map((section) => {
+            const items = visibleItems.filter((item) => item.section === section);
+            if (items.length === 0) return null;
+            return (
+              <div key={section} className="mt-4 first:mt-1">
+                <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
+                  {dict.nav[SECTION_LABEL[section]]}
+                </p>
+                <ul className="space-y-0.5">
+                  {items.map((item) => {
+                    const active = matchesPath(pathname, item.href);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn(
+                            'group relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors',
+                            active
+                              ? 'bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)]'
+                              : 'text-slate-400 hover:bg-white/[0.05] hover:text-white',
+                          )}
+                        >
+                          {active && (
+                            <span
+                              className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--accent-lime)]"
+                              aria-hidden
+                            />
+                          )}
+                          <item.icon
+                            className={cn(
+                              'size-[18px] shrink-0',
+                              active ? 'text-white' : 'text-slate-400 group-hover:text-white',
+                            )}
+                            aria-hidden
+                          />
+                          <span className="flex-1 truncate">{dict.nav[item.labelKey]}</span>
+                          {item.href === '/notifications' && unread > 0 && (
+                            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--accent-lime)] px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                              {unread > 99 ? '99+' : unread}
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="relative border-t border-white/[0.08] p-3">
+          <div className="flex items-center gap-3 rounded-2xl bg-white/[0.05] px-3 py-2.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 text-[11px] font-bold text-white">
+              {initials(user.fullName)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold text-white">{user.fullName}</p>
+              <p className="truncate text-[11px] text-slate-400">{user.email}</p>
+            </div>
+          </div>
+        </div>
       </aside>
 
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="animate-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden
-          />
-          <aside className="animate-in-up absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-border bg-surface shadow-2xl">
-            {sidebar}
-          </aside>
+      {/* Mobile app bar */}
+      <header className="glass pt-safe sticky top-0 z-30 border-b border-border/70 lg:hidden">
+        <div className="flex h-14 items-center justify-between gap-3 px-4">
+          <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
+            <BrandMark className="size-8 rounded-[10px]" />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-[15px] font-bold tracking-tight">AndroDex</span>
+              <span className="truncate text-[10px] font-medium text-muted">{pageTitle}</span>
+            </span>
+          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <NotificationBell unread={unread} label={dict.nav.notifications} />
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label={dict.nav.profile}
+              className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
+            >
+              {initials(user.fullName)}
+            </button>
+          </div>
         </div>
-      )}
+      </header>
 
-      <div className="lg:pl-64">
-        <Topbar
-          user={user}
-          dict={dict}
-          locale={locale}
-          unread={unread}
-          onOpenMenu={() => setMobileOpen(true)}
-        />
-        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      {/* Desktop top bar */}
+      <div className="lg:pl-[252px]">
+        <header className="glass sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-border/70 px-6 lg:flex lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <h2 className="truncate text-[15px] font-semibold tracking-tight">{pageTitle}</h2>
+            <span className="hidden size-1 rounded-full bg-border-strong xl:inline-block" aria-hidden />
+            <span className="hidden truncate text-sm text-muted xl:inline">{dict.brand.tagline}</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <NotificationBell unread={unread} label={dict.nav.notifications} />
+            <LanguageMenu locale={locale} dict={dict} />
+            <ThemeMenu dict={dict} />
+            <div className="mx-1.5 h-6 w-px bg-border" aria-hidden />
+            <UserMenu user={user} dict={dict} />
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-32 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
+
+      {/* Mobile bottom tab bar */}
+      <MobileTabBar
+        isAdmin={isAdmin}
+        pathname={pathname}
+        dict={dict}
+        unread={unread}
+        moreActive={mobileOpen || !isTabRoute}
+        onOpenMore={() => setMobileOpenPath((v) => (v === pathname ? null : pathname))}
+      />
+
+      {/* Mobile "More" sheet */}
+      {mobileOpen && (
+        <MobileSheet
+          user={user}
+          locale={locale}
+          dict={dict}
+          unread={unread}
+          pathname={pathname}
+          visibleItems={visibleItems}
+          onClose={() => setMobileOpen(false)}
+        />
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Topbar
+// Mobile bottom navigation
 // ---------------------------------------------------------------------------
-function Topbar({
-  user,
+function MobileTabBar({
+  isAdmin,
+  pathname,
   dict,
-  locale,
   unread,
-  onOpenMenu,
+  moreActive,
+  onOpenMore,
+}: {
+  isAdmin: boolean;
+  pathname: string;
+  dict: Dictionary;
+  unread: number;
+  moreActive: boolean;
+  onOpenMore: () => void;
+}) {
+  const tabs: Array<{
+    key: string;
+    href?: string;
+    label: string;
+    icon: LucideIcon;
+    active: boolean;
+  }> = [
+    {
+      key: 'dashboard',
+      href: '/dashboard',
+      label: dict.nav.home,
+      icon: LayoutDashboard,
+      active: matchesPath(pathname, '/dashboard'),
+    },
+    {
+      key: 'tasks',
+      href: '/tasks',
+      label: dict.nav.tasks,
+      icon: ListChecks,
+      active: matchesPath(pathname, '/tasks'),
+    },
+    {
+      key: 'attendance',
+      href: '/attendance',
+      label: dict.nav.attendance,
+      icon: Clock,
+      active: matchesPath(pathname, '/attendance'),
+    },
+    isAdmin
+      ? {
+          key: 'employees',
+          href: '/employees',
+          label: dict.nav.employees,
+          icon: Users,
+          active: matchesPath(pathname, '/employees'),
+        }
+      : {
+          key: 'plans',
+          href: '/plans',
+          label: dict.nav.plans,
+          icon: Target,
+          active: matchesPath(pathname, '/plans'),
+        },
+    {
+      key: 'more',
+      label: dict.nav.more,
+      icon: LayoutGrid,
+      active: moreActive,
+    },
+  ];
+
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:hidden">
+      <nav
+        aria-label="Mobile navigation"
+        className="pointer-events-auto mx-auto flex max-w-md items-center gap-0.5 rounded-[26px] border border-white/10 bg-[#0b1220]/95 p-1.5 shadow-[0_22px_48px_-14px_rgba(2,6,23,0.65)] backdrop-blur-xl dark:border-border dark:bg-surface/95"
+      >
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const content = (
+            <>
+              <span className="relative">
+                <Icon className="size-[19px]" aria-hidden strokeWidth={tab.active ? 2.4 : 2} />
+                {tab.key === 'more' && unread > 0 && (
+                  <span
+                    className="absolute -top-1 -right-1.5 size-2 rounded-full bg-[var(--accent-lime)] ring-2 ring-[#0b1220] dark:ring-surface"
+                    aria-hidden
+                  />
+                )}
+              </span>
+              <span className="max-w-full truncate text-[10px] leading-none font-semibold">{tab.label}</span>
+            </>
+          );
+          const baseClass = cn(
+            'native-tap flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-2',
+            tab.active ? 'bg-white text-slate-950 shadow-lg' : 'text-white/65 hover:text-white dark:text-muted',
+          );
+
+          return tab.href ? (
+            <Link
+              key={tab.key}
+              href={tab.href}
+              aria-current={tab.active ? 'page' : undefined}
+              className={baseClass}
+            >
+              {content}
+            </Link>
+          ) : (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={onOpenMore}
+              aria-expanded={moreActive}
+              className={baseClass}
+            >
+              {content}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Mobile "More" sheet
+// ---------------------------------------------------------------------------
+const subscribeToMount = () => () => {};
+
+function MobileSheet({
+  user,
+  locale,
+  dict,
+  unread,
+  pathname,
+  visibleItems,
+  onClose,
 }: {
   user: ShellUser;
-  dict: Dictionary;
   locale: Locale;
+  dict: Dictionary;
   unread: number;
-  onOpenMenu: () => void;
+  pathname: string;
+  visibleItems: NavItem[];
+  onClose: () => void;
 }) {
-  return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onOpenMenu}
-          className="rounded-lg p-2 text-muted transition hover:bg-surface-3 hover:text-foreground lg:hidden"
-          aria-label="Open navigation"
-        >
-          <Menu className="size-5" aria-hidden />
-        </button>
-        <div className="hidden items-center gap-2 text-sm text-muted sm:flex">
-          <span className="inline-flex size-2 rounded-full bg-success" aria-hidden />
-          <span>{dict.brand.tagline}</span>
-        </div>
-      </div>
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const [localePending, setLocalePending] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    () => true,
+    () => false,
+  );
 
-      <div className="flex items-center gap-1 sm:gap-2">
-        <NotificationBell unread={unread} label={dict.nav.notifications} />
-        <LanguageMenu locale={locale} dict={dict} />
-        <ThemeMenu dict={dict} />
-        <div className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
-        <UserMenu user={user} dict={dict} />
-      </div>
-    </header>
+  const chooseLocale = async (next: Locale) => {
+    if (next === locale || localePending) return;
+    setLocalePending(true);
+    const result = await updateLocaleAction({ preferredLanguage: next });
+    setLocalePending(false);
+    if (result.ok) router.refresh();
+  };
+
+  const chooseTheme = (value: 'light' | 'dark' | 'system') => {
+    setTheme(value);
+    void updateThemeAction({ theme: value });
+  };
+
+  const sections: Array<NavItem['section']> = ['main', 'manage', 'system'];
+  const locales: Array<{ value: Locale; label: string }> = [
+    { value: 'uz', label: 'UZ' },
+    { value: 'ru', label: 'RU' },
+    { value: 'en', label: 'EN' },
+  ];
+  const themes: Array<{ value: 'light' | 'dark' | 'system'; label: string; icon: LucideIcon }> = [
+    { value: 'light', label: dict.settings.themeLight, icon: Sun },
+    { value: 'dark', label: dict.settings.themeDark, icon: Moon },
+    { value: 'system', label: dict.settings.themeSystem, icon: Monitor },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 lg:hidden">
+      <div
+        className="animate-fade absolute inset-0 bg-slate-950/55 backdrop-blur-[3px]"
+        onClick={onClose}
+        aria-hidden
+      />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={dict.nav.more}
+        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(2,6,23,0.5)]"
+      >
+        <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" aria-hidden />
+        <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-sm font-bold text-white">
+            {initials(user.fullName)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-bold tracking-tight">{user.fullName}</p>
+            <p className="truncate text-xs text-muted">{user.email}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={dict.common.close}
+            className="native-tap flex size-10 items-center justify-center rounded-full bg-surface-3 text-muted"
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+
+        <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-4">
+          {sections.map((section) => {
+            const items = visibleItems.filter((item) => item.section === section);
+            if (items.length === 0) return null;
+            return (
+              <div key={section} className="mb-4 last:mb-1">
+                <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
+                  {dict.nav[SECTION_LABEL[section]]}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {items.map((item) => {
+                    const active = matchesPath(pathname, item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={onClose}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'native-tap flex min-w-0 items-center gap-2.5 rounded-2xl border p-3 text-[13px] font-semibold transition-colors',
+                          active
+                            ? 'border-primary/30 bg-primary-soft text-primary'
+                            : 'border-border bg-surface-2 text-foreground',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                            active ? 'bg-primary text-primary-foreground' : 'bg-surface-3 text-muted',
+                          )}
+                        >
+                          <item.icon className="size-[18px]" aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{dict.nav[item.labelKey]}</span>
+                        {item.href === '/notifications' && unread > 0 && (
+                          <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="shrink-0 space-y-2.5 border-t border-border bg-surface px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
+          <div className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+              <Globe className="size-4" aria-hidden />
+            </span>
+            <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1">
+              {locales.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => void chooseLocale(option.value)}
+                  disabled={localePending}
+                  className={cn(
+                    'native-tap h-8 rounded-lg text-xs font-semibold transition-colors',
+                    option.value === locale
+                      ? 'bg-surface text-foreground shadow-sm'
+                      : 'text-muted',
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+              {mounted && theme === 'dark' ? (
+                <Moon className="size-4" aria-hidden />
+              ) : (
+                <Sun className="size-4" aria-hidden />
+              )}
+            </span>
+            <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1">
+              {themes.map((option) => {
+                const activeTheme = mounted && theme === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => chooseTheme(option.value)}
+                    aria-pressed={activeTheme}
+                    className={cn(
+                      'native-tap inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold transition-colors',
+                      activeTheme ? 'bg-surface text-foreground shadow-sm' : 'text-muted',
+                    )}
+                  >
+                    <option.icon className="size-3.5 shrink-0" aria-hidden />
+                    <span className="truncate">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="native-tap flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-sm font-semibold text-danger"
+            >
+              <LogOut className="size-4" aria-hidden />
+              {dict.common.logout}
+            </button>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shared controls
+// ---------------------------------------------------------------------------
+function NotificationBell({ unread, label }: { unread: number; label: string }) {
+  return (
+    <Link
+      href="/notifications"
+      aria-label={label}
+      className="native-tap relative inline-flex size-10 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-3 hover:text-foreground"
+    >
+      <Bell className="size-[19px]" aria-hidden />
+      {unread > 0 && (
+        <span className="absolute top-1.5 right-1.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] leading-4 font-bold text-white ring-2 ring-surface">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -322,23 +712,6 @@ function useClickOutside(onOutside: () => void) {
     return () => document.removeEventListener('mousedown', handler);
   }, [onOutside]);
   return ref;
-}
-
-function NotificationBell({ unread, label }: { unread: number; label: string }) {
-  return (
-    <Link
-      href="/notifications"
-      aria-label={label}
-      className="relative inline-flex size-9 items-center justify-center rounded-lg text-muted transition hover:bg-surface-3 hover:text-foreground"
-    >
-      <Bell className="size-[18px]" aria-hidden />
-      {unread > 0 && (
-        <span className="absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] leading-4 font-bold text-white">
-          {unread > 99 ? '99+' : unread}
-        </span>
-      )}
-    </Link>
-  );
 }
 
 function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
@@ -367,19 +740,19 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-muted transition hover:bg-surface-3 hover:text-foreground"
+        className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-muted transition hover:bg-surface-3 hover:text-foreground"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.common.language}
         disabled={pending}
       >
         <Globe className="size-[18px]" aria-hidden />
-        <span className="hidden text-xs font-semibold uppercase sm:inline">{locale}</span>
+        <span className="text-xs font-semibold uppercase">{locale}</span>
       </button>
       {open && (
         <div
           role="menu"
-          className="animate-in-up absolute right-0 mt-2 w-40 overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-xl"
+          className="animate-in-up absolute right-0 mt-2 w-40 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-xl"
         >
           {options.map((option) => (
             <button
@@ -389,7 +762,7 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
               aria-checked={option.value === locale}
               onClick={() => void choose(option.value)}
               className={cn(
-                'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition hover:bg-surface-3',
+                'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition hover:bg-surface-3',
                 option.value === locale ? 'font-semibold text-primary' : 'text-foreground',
               )}
             >
@@ -402,8 +775,6 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
     </div>
   );
 }
-
-const subscribeToMount = () => () => {};
 
 function ThemeMenu({ dict }: { dict: Dictionary }) {
   const { theme, setTheme } = useTheme();
@@ -433,7 +804,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-9 items-center justify-center rounded-lg text-muted transition hover:bg-surface-3 hover:text-foreground"
+        className="inline-flex size-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-3 hover:text-foreground"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.common.theme}
@@ -447,7 +818,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
       {open && (
         <div
           role="menu"
-          className="animate-in-up absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-xl"
+          className="animate-in-up absolute right-0 mt-2 w-44 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-xl"
         >
           {options.map((option) => (
             <button
@@ -457,7 +828,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
               aria-checked={mounted && theme === option.value}
               onClick={() => choose(option.value)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-surface-3',
+                'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-surface-3',
                 mounted && theme === option.value ? 'font-semibold text-primary' : 'text-foreground',
               )}
             >
@@ -480,25 +851,25 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 items-center gap-2 rounded-lg px-1.5 transition hover:bg-surface-3"
+        className="inline-flex h-10 items-center gap-2 rounded-xl px-1.5 transition hover:bg-surface-3"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex size-7 items-center justify-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary">
-          {user.fullName.slice(0, 2).toUpperCase()}
+        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white">
+          {initials(user.fullName)}
         </span>
-        <span className="hidden max-w-32 truncate text-sm font-medium md:inline">{user.fullName}</span>
-        <ChevronDown className="hidden size-4 text-muted md:inline" aria-hidden />
+        <span className="max-w-32 truncate text-sm font-semibold">{user.fullName}</span>
+        <ChevronDown className="size-4 text-muted" aria-hidden />
       </button>
       {open && (
         <div
           role="menu"
-          className="animate-in-up absolute right-0 mt-2 w-60 overflow-hidden rounded-xl border border-border bg-surface p-1 shadow-xl"
+          className="animate-in-up absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-xl"
         >
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-semibold">{user.fullName}</p>
             <p className="truncate text-xs text-muted">{user.email}</p>
-            <p className="mt-1 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+            <p className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
               {dict.roles[user.role]}
             </p>
           </div>
@@ -507,7 +878,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             href="/profile"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition hover:bg-surface-3"
+            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition hover:bg-surface-3"
           >
             <UserCircle className="size-4 text-muted" aria-hidden />
             {dict.nav.profile}
@@ -516,7 +887,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             href="/settings"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition hover:bg-surface-3"
+            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition hover:bg-surface-3"
           >
             <Settings className="size-4 text-muted" aria-hidden />
             {dict.nav.settings}
@@ -526,7 +897,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             <button
               type="submit"
               role="menuitem"
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-danger transition hover:bg-danger-soft"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-danger transition hover:bg-danger-soft"
             >
               <LogOut className="size-4" aria-hidden />
               {dict.common.logout}

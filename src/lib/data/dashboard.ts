@@ -47,6 +47,12 @@ export interface DashboardData {
     attendanceRate: number | null;
     avgScore: number | null;
   };
+  todayShift: {
+    checkInTime: string;
+    checkOutTime: string | null;
+    storeName: string;
+    timezone: string;
+  } | null;
   statusCounts: Record<TaskStatus, number>;
   taskTrend: Array<{ date: string; completed: number; assigned: number }>;
   attendanceTrend: Array<{ date: string; present: number; late: number }>;
@@ -93,12 +99,14 @@ export async function getDashboardData(
     type = 'monthly';
   }
 
+  const attendanceStart = [trendStart, range.from, today].sort()[0];
+
   const [storesRes, profilesRes, tasksRes, attendanceRes, submissionsRes, plansRes, settingsRes] =
     await Promise.all([
       supabase.from('stores').select('*'),
       supabase.from('profiles').select('id, full_name, role, is_active'),
       supabase.from('tasks').select('*'),
-      supabase.from('attendance').select('*').gte('work_date', trendStart < range.from ? trendStart : range.from),
+      supabase.from('attendance').select('*').gte('work_date', attendanceStart),
       supabase.from('task_submissions').select('*').eq('status', 'pending'),
       supabase.from('plans').select('id').lte('start_date', today).gte('end_date', today),
       supabase.from('system_settings').select('late_grace_minutes').eq('id', true).maybeSingle(),
@@ -158,6 +166,18 @@ export async function getDashboardData(
   const graceMinutes = (settingsRes.data as { late_grace_minutes?: number } | null)?.late_grace_minutes ?? 10;
   const attendanceLate = (row: Attendance) =>
     isLateCheckIn(row.check_in_time, storeWorkStart(row.store_id), graceMinutes, tz);
+
+  const myTodayRow =
+    attendance.find((row) => row.employee_id === ctx.userId && row.work_date === today) ?? null;
+  const myStore = myTodayRow ? storeById.get(myTodayRow.store_id) : undefined;
+  const todayShift = myTodayRow
+    ? {
+        checkInTime: myTodayRow.check_in_time,
+        checkOutTime: myTodayRow.check_out_time,
+        storeName: myStore?.name ?? '—',
+        timezone: myStore?.timezone ?? tz,
+      }
+    : null;
 
   const todayRows = attendance.filter((row) => row.work_date === today);
   const checkedInToday = todayRows.length;
@@ -319,6 +339,7 @@ export async function getDashboardData(
       attendanceRate,
       avgScore,
     },
+    todayShift,
     statusCounts,
     taskTrend,
     attendanceTrend,

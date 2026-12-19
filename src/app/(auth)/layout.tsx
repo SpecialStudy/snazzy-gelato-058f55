@@ -11,25 +11,29 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 p-10 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="bg-grid absolute inset-0 opacity-[0.12]" aria-hidden />
+      <aside className="relative hidden overflow-hidden bg-[#0b1220] p-10 text-white lg:flex lg:flex-col lg:justify-between">
+        <div className="bg-grid absolute inset-0 opacity-[0.08]" aria-hidden />
         <div
-          className="absolute -top-24 -right-24 size-96 rounded-full bg-white/10 blur-3xl"
+          className="absolute -top-24 -left-16 size-[28rem] rounded-full bg-indigo-500/30 blur-3xl"
+          aria-hidden
+        />
+        <div
+          className="absolute right-[-10%] bottom-[-10%] size-[26rem] rounded-full bg-sky-500/20 blur-3xl"
           aria-hidden
         />
         <Link href="/" className="relative inline-flex items-center gap-3">
-          <BrandMark className="ring-2 ring-white/30" />
+          <BrandMark className="ring-2 ring-white/15" />
           <span className="text-lg font-bold tracking-tight">{appName}</span>
         </Link>
 
         <div className="relative max-w-md">
-          <p className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide uppercase ring-1 ring-white/20">
+          <p className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-[0.12em] uppercase ring-1 ring-white/15">
             {t('landing.badge')}
           </p>
-          <h2 className="text-balance mt-5 text-4xl leading-[1.1] font-bold tracking-tight">
+          <h2 className="text-balance mt-5 text-4xl leading-[1.08] font-bold tracking-[-0.03em]">
             {t('landing.headline')}
           </h2>
-          <p className="mt-4 text-sm leading-relaxed text-white/80">{t('landing.subheadline')}</p>
+          <p className="mt-4 text-sm leading-relaxed text-white/70">{t('landing.subheadline')}</p>
 
           <ul className="mt-8 space-y-3 text-sm">
             {[
@@ -38,27 +42,33 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
               [t('landing.feature3Title'), t('landing.feature3Desc')],
             ].map(([title, desc]) => (
               <li key={title} className="flex gap-3">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--accent-lime)]" aria-hidden />
                 <span>
-                  <span className="font-semibold">{title}.</span>{' '}
-                  <span className="text-white/75">{desc}</span>
+                  <span className="font-semibold text-white">{title}.</span>{' '}
+                  <span className="text-white/65">{desc}</span>
                 </span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="relative text-xs text-white/60">{t('brand.footerNote')}</p>
+        <p className="relative text-xs text-white/45">{t('brand.footerNote')}</p>
       </aside>
 
       {/* Form panel */}
-      <main className="flex items-center justify-center bg-background px-5 py-10 sm:px-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+      <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-5 py-10 sm:px-8">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-primary/20 via-primary/5 to-transparent blur-2xl lg:hidden"
+          aria-hidden
+        />
+        <div className="relative w-full max-w-sm">
+          <div className="mb-7 flex items-center gap-2.5 lg:hidden">
             <BrandMark />
-            <span className="text-lg font-bold tracking-tight">{appName}</span>
+            <span className="text-xl font-bold tracking-tight">{appName}</span>
           </div>
-          {children}
+          <div className="rounded-3xl border border-border/80 bg-surface/95 p-5 shadow-[0_24px_60px_-32px_rgb(var(--shadow-color)/0.4)] backdrop-blur sm:p-7 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-none">
+            {children}
+          </div>
         </div>
       </main>
     </div>

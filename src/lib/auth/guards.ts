@@ -21,15 +21,16 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
     return null;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // Verify the JWT locally (asymmetric signing key + cached JWKS) instead of
+  // making a network round-trip to Supabase Auth on every page render.
+  const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
+  if (claimsError || !userId) return null;
 
   const { data: profileRow } = await supabase
     .from('profiles')
     .select('*')
-    .eq('id', user.id)
+    .eq('id', userId)
     .maybeSingle();
 
   if (!profileRow) return null;
@@ -40,7 +41,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
 
   if (profile.is_active) {
     const [membershipsRes, storesRes] = await Promise.all([
-      supabase.from('store_memberships').select('*').eq('user_id', user.id),
+      supabase.from('store_memberships').select('*').eq('user_id', userId),
       profile.role === 'super_admin'
         ? supabase.from('stores').select('id')
         : Promise.resolve({ data: [] as Array<{ id: string }> }),
@@ -61,7 +62,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
     : memberships.filter((m) => m.membership_role === 'store_admin').map((m) => m.store_id);
 
   return {
-    userId: user.id,
+    userId,
     profile,
     role: profile.role,
     memberships,

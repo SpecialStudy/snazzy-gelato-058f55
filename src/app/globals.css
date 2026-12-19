@@ -3,49 +3,50 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f4f6fb;
+  --background: #f2f4f9;
   --surface: #ffffff;
-  --surface-2: #f7f8fc;
-  --surface-3: #eef1f8;
-  --foreground: #0f172a;
-  --muted: #64748b;
-  --border: #e2e7f0;
-  --border-strong: #cbd5e1;
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
+  --surface-2: #f7f9fc;
+  --surface-3: #edf0f7;
+  --foreground: #0a1020;
+  --muted: #687187;
+  --border: #e4e9f2;
+  --border-strong: #d1d8e6;
+  --primary: #3f5bff;
+  --primary-hover: #2e48ee;
   --primary-foreground: #ffffff;
-  --primary-soft: #eef2ff;
-  --success: #059669;
-  --success-soft: #ecfdf5;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
-  --danger: #dc2626;
-  --danger-soft: #fef2f2;
-  --info: #0369a1;
-  --info-soft: #f0f9ff;
-  --ring: rgba(79, 70, 229, 0.35);
-  --shadow-color: 15 23 42;
-  --chart-1: #6366f1;
-  --chart-2: #14b8a6;
+  --primary-soft: #edf0ff;
+  --success: #0b9f6e;
+  --success-soft: #e6f8f0;
+  --warning: #b86a00;
+  --warning-soft: #fff4df;
+  --danger: #e02424;
+  --danger-soft: #fef0ef;
+  --info: #0b7ed2;
+  --info-soft: #e8f4ff;
+  --accent-lime: #c8f15a;
+  --ring: rgba(63, 91, 255, 0.3);
+  --shadow-color: 12 20 40;
+  --chart-1: #4f6bff;
+  --chart-2: #16b981;
   --chart-3: #f59e0b;
   --chart-4: #ef4444;
   --chart-5: #8b5cf6;
-  --chart-6: #0ea5e9;
+  --chart-6: #06b6d4;
 }
 
 .dark {
-  --background: #070b14;
-  --surface: #0e1424;
-  --surface-2: #131a2c;
-  --surface-3: #1a2238;
-  --foreground: #e7ebf5;
-  --muted: #8f9ab1;
-  --border: #1d2740;
-  --border-strong: #2c3958;
-  --primary: #818cf8;
-  --primary-hover: #a5b4fc;
-  --primary-foreground: #080c18;
-  --primary-soft: rgba(129, 140, 248, 0.14);
+  --background: #070b16;
+  --surface: #0d1424;
+  --surface-2: #111a2d;
+  --surface-3: #17223a;
+  --foreground: #eef2fb;
+  --muted: #8f9bb5;
+  --border: #1c2740;
+  --border-strong: #2a3958;
+  --primary: #7c8dff;
+  --primary-hover: #96a5ff;
+  --primary-foreground: #070b16;
+  --primary-soft: rgba(124, 141, 255, 0.14);
   --success: #34d399;
   --success-soft: rgba(52, 211, 153, 0.12);
   --warning: #fbbf24;
@@ -54,10 +55,11 @@
   --danger-soft: rgba(248, 113, 113, 0.12);
   --info: #38bdf8;
   --info-soft: rgba(56, 189, 248, 0.12);
-  --ring: rgba(129, 140, 248, 0.45);
+  --accent-lime: #c8f15a;
+  --ring: rgba(124, 141, 255, 0.42);
   --shadow-color: 0 0 0;
-  --chart-1: #818cf8;
-  --chart-2: #2dd4bf;
+  --chart-1: #7c8dff;
+  --chart-2: #34d399;
   --chart-3: #fbbf24;
   --chart-4: #f87171;
   --chart-5: #a78bfa;
@@ -89,6 +91,7 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius-xl: 0.875rem;
   --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
 }
 
 @layer base {
@@ -98,6 +101,9 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior-y: none;
   }
 
   body {
@@ -106,6 +112,30 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+  }
+
+  /* Native-app feel on touch devices: no accidental text selection on chrome,
+     no double-tap zoom delay, and form fields remain selectable. */
+  @media (max-width: 1023px) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    input,
+    textarea,
+    select,
+    [contenteditable="true"] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
+
+  a,
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
   }
 
   ::selection {
@@ -131,6 +161,22 @@
     scrollbar-color: var(--border-strong) transparent;
   }
 
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
   .bg-grid {
     background-image:
       linear-gradient(to right, color-mix(in oklab, var(--border) 60%, transparent) 1px, transparent 1px),
@@ -142,6 +188,18 @@
     text-wrap: balance;
   }
 
+  .native-tap {
+    transition:
+      transform 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 0.14s ease;
+    will-change: transform;
+  }
+
+  .native-tap:active {
+    transform: scale(0.97);
+    opacity: 0.88;
+  }
+
   .animate-in-up {
     animation: in-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
@@ -149,12 +207,39 @@
   .animate-fade {
     animation: fade 0.2s ease-out both;
   }
+
+  .animate-sheet-up {
+    animation: sheet-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .glow-primary {
+    box-shadow:
+      0 1px 2px rgb(var(--shadow-color) / 0.05),
+      0 18px 40px -22px color-mix(in oklab, var(--primary) 55%, transparent);
+  }
+
+  .glass {
+    background: color-mix(in oklab, var(--surface) 82%, transparent);
+    backdrop-filter: saturate(140%) blur(18px);
+    -webkit-backdrop-filter: saturate(140%) blur(18px);
+  }
 }
 
 @keyframes in-up {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
   }
   to {
     opacity: 1;
@@ -173,7 +258,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-in-up,
-  .animate-fade {
+  .animate-fade,
+  .animate-sheet-up {
     animation: none;
+  }
+
+  .native-tap {
+    transition: none;
   }
 }

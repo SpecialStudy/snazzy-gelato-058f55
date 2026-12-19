@@ -62,7 +62,7 @@ export function LoginForm({
   });
 
   return (
-    <form onSubmit={onSubmit} className="mt-7 space-y-4" noValidate>
+    <form onSubmit={onSubmit} className="mt-6 space-y-4 sm:mt-7" noValidate>
       {!configured && (
         <FormBanner variant="warning">{t('errors.missingEnv')}</FormBanner>
       )}

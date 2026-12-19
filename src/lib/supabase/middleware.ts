@@ -31,11 +31,13 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // IMPORTANT: do not run code between createServerClient and auth.getUser().
-  // It validates the JWT with Supabase Auth (not just reads the cookie).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // IMPORTANT: do not run code between createServerClient and auth.getClaims().
+  // The project signs JWTs with an asymmetric key, so getClaims() verifies the
+  // token locally against the cached JWKS instead of calling the Auth server on
+  // every request (much faster on mobile networks).
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  const user = !error && claims?.sub ? { id: claims.sub } : null;
 
   return { response, user, configured: true as const };
 }

@@ -24,8 +24,10 @@ export default async function LoginPage({
 
   return (
     <div className="animate-in-up">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('auth.loginTitle')}</h1>
-      <p className="mt-1.5 text-sm text-muted">{t('auth.loginSubtitle')}</p>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-[-0.03em]">
+        {t('auth.loginTitle')}
+      </h1>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted">{t('auth.loginSubtitle')}</p>
 
       <LoginForm
         configured={isSupabaseConfigured()}

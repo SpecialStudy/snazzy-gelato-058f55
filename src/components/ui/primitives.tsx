@@ -10,11 +10,11 @@ type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover disabled:bg-primary/50',
+    'bg-primary text-primary-foreground shadow-[0_12px_24px_-14px_color-mix(in_oklab,var(--primary)_85%,transparent)] hover:bg-primary-hover disabled:bg-primary/50',
   secondary:
     'bg-surface-3 text-foreground hover:bg-border disabled:opacity-50',
   outline:
-    'border border-border-strong bg-surface text-foreground hover:bg-surface-2 disabled:opacity-50',
+    'border border-border-strong bg-surface text-foreground hover:border-primary/40 hover:bg-surface-2 disabled:opacity-50',
   ghost: 'text-foreground hover:bg-surface-3 disabled:opacity-50',
   danger:
     'bg-danger text-white shadow-sm hover:bg-danger/90 disabled:bg-danger/50 dark:text-white',
@@ -23,10 +23,10 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-3 text-xs',
-  md: 'h-10 gap-2 rounded-lg px-4 text-sm',
-  lg: 'h-11 gap-2 rounded-xl px-5 text-sm',
-  icon: 'size-9 rounded-lg',
+  sm: 'h-9 gap-1.5 rounded-[10px] px-3 text-xs',
+  md: 'h-11 gap-2 rounded-xl px-4 text-sm',
+  lg: 'h-12 gap-2 rounded-2xl px-5 text-[15px]',
+  icon: 'size-10 rounded-xl',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -44,7 +44,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none',
+        'inline-flex shrink-0 items-center justify-center whitespace-nowrap font-semibold transition-all duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.97] disabled:pointer-events-none',
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
@@ -61,11 +61,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 // Form controls
 // ---------------------------------------------------------------------------
 const controlBase =
-  'w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-foreground placeholder:text-muted/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger';
+  'w-full rounded-xl border border-border bg-surface px-3.5 text-[15px] text-foreground shadow-[inset_0_1px_1px_rgb(var(--shadow-color)/0.03)] placeholder:text-muted/70 transition-colors focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger sm:text-sm';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(controlBase, 'h-10', className)} {...props} />;
+    return <input ref={ref} className={cn(controlBase, 'h-11', className)} {...props} />;
   },
 );
 
@@ -78,7 +78,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, children, ...props }, ref) {
     return (
-      <select ref={ref} className={cn(controlBase, 'h-10 pr-8', className)} {...props}>
+      <select ref={ref} className={cn(controlBase, 'h-11 pr-9', className)} {...props}>
         {children}
       </select>
     );
@@ -162,7 +162,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-2xl border border-border bg-surface shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_8px_24px_-16px_rgb(var(--shadow-color)/0.12)]',
+        'rounded-2xl border border-border/90 bg-surface shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_18px_44px_-32px_rgb(var(--shadow-color)/0.3)]',
         className,
       )}
       {...props}
@@ -201,10 +201,12 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('mb-6 flex flex-wrap items-end justify-between gap-4', className)}>
+    <div className={cn('mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6 sm:gap-4', className)}>
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-[1.7rem]">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
+        <h1 className="text-[1.6rem] leading-tight font-bold tracking-[-0.03em] text-foreground sm:text-[2rem]">
+          {title}
+        </h1>
+        {description && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -267,7 +269,7 @@ export function Avatar({
     <span
       aria-hidden
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary ring-1 ring-primary/15',
+        'inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 font-semibold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]',
         sizes[size],
         className,
       )}
