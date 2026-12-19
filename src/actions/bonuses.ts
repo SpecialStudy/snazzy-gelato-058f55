@@ -1,0 +1,247 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
+import { assertActionStoreManage, requireActionAdmin } from '@/lib/auth/action-guards';
+import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
+import { computeAdjustmentAmount } from '@/lib/domain';
+import {
+  adjustmentProposalSchema,
+  adjustmentReviewSchema,
+  ruleIdSchema,
+  ruleSchema,
+} from '@/lib/validation';
+import type { BonusPenaltyRule } from '@/lib/types';
+
+export async function saveRuleAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+  try {
+    const parsed = ruleSchema.safeParse(input);
+    if (!parsed.success) return fromZodError(parsed.error);
+    const data = parsed.data;
+
+    const ctx = await requireActionAdmin();
+    if (data.storeId) {
+      assertActionStoreManage(ctx, data.storeId);
+    } else if (ctx.role !== 'super_admin') {
+      return failure('forbiddenStore', 'Select one of your stores', {
+        storeId: ['Select a store'],
+      });
+    }
+
+    const supabase = await createClient();
+    const row = {
+      store_id: data.storeId,
+      name: data.name,
+      rule_type: data.ruleType,
+      calculation_type: data.calculationType,
+      amount: data.amount,
+      metric: data.metric,
+      threshold: data.threshold,
+      is_active: data.isActive,
+    };
+
+    if (data.id) {
+      const { data: existing } = await supabase
+        .from('bonus_penalty_rules')
+        .select('id, store_id')
+        .eq('id', data.id)
+        .maybeSingle();
+      if (!existing) return failure('notFound', 'Rule not found');
+      if (existing.store_id) assertActionStoreManage(ctx, existing.store_id as string);
+
+      const { error } = await supabase
+        .from('bonus_penalty_rules')
+        .update(row)
+        .eq('id', data.id);
+      if (error) throw error;
+
+      await supabase.rpc('log_audit', {
+        p_action: 'bonus_rule.updated',
+        p_entity_type: 'bonus_penalty_rule',
+        p_entity_id: data.id,
+        p_store_id: data.storeId,
+        p_metadata: { rule_type: data.ruleType, calculation_type: data.calculationType },
+      });
+      revalidatePath('/bonuses');
+      return ok({ id: data.id });
+    }
+
+    const { data: created, error } = await supabase
+      .from('bonus_penalty_rules')
+      .insert({ ...row, created_by: ctx.userId })
+      .select('id')
+      .single();
+    if (error) throw error;
+
+    await supabase.rpc('log_audit', {
+      p_action: 'bonus_rule.created',
+      p_entity_type: 'bonus_penalty_rule',
+      p_entity_id: created.id,
+      p_store_id: data.storeId,
+      p_metadata: { rule_type: data.ruleType, calculation_type: data.calculationType },
+    });
+    revalidatePath('/bonuses');
+    return ok({ id: created.id as string });
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+export async function deleteRuleAction(input: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const parsed = ruleIdSchema.safeParse(input);
+    if (!parsed.success) return fromZodError(parsed.error);
+
+    const ctx = await requireActionAdmin();
+    const supabase = await createClient();
+
+    const { data: existing } = await supabase
+      .from('bonus_penalty_rules')
+      .select('id, store_id, name')
+      .eq('id', parsed.data.id)
+      .maybeSingle();
+    if (!existing) return failure('notFound', 'Rule not found');
+    if (existing.store_id) {
+      assertActionStoreManage(ctx, existing.store_id as string);
+    } else if (ctx.role !== 'super_admin') {
+      return failure('forbidden');
+    }
+
+    const { error } = await supabase.from('bonus_penalty_rules').delete().eq('id', parsed.data.id);
+    if (error) throw error;
+
+    await supabase.rpc('log_audit', {
+      p_action: 'bonus_rule.deleted',
+      p_entity_type: 'bonus_penalty_rule',
+      p_entity_id: parsed.data.id,
+      p_store_id: (existing.store_id as string | null) ?? null,
+      p_metadata: { name: existing.name },
+    });
+    revalidatePath('/bonuses');
+    return ok(undefined);
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/**
+ * Administrators create bonus/penalty PROPOSALS. Amounts are computed from the
+ * selected rule (or entered manually) and stored as `proposed`; they never
+ * change payroll and require a separate approval.
+ */
+export async function proposeAdjustmentAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string; amount: number }>> {
+  try {
+    const parsed = adjustmentProposalSchema.safeParse(input);
+    if (!parsed.success) return fromZodError(parsed.error);
+    const data = parsed.data;
+
+    const ctx = await requireActionAdmin();
+    assertActionStoreManage(ctx, data.storeId);
+    const supabase = await createClient();
+
+    // Employee must belong to the store being adjusted.
+    const { data: membership } = await supabase
+      .from('store_memberships')
+      .select('id')
+      .eq('store_id', data.storeId)
+      .eq('user_id', data.employeeId)
+      .eq('membership_role', 'employee')
+      .maybeSingle();
+    if (!membership) {
+      return failure('invalidInput', 'Employee is not a member of this store', {
+        employeeId: ['Select an employee of this store'],
+      });
+    }
+
+    let rule: BonusPenaltyRule | null = null;
+    if (data.ruleId) {
+      const { data: ruleRow, error: ruleError } = await supabase
+        .from('bonus_penalty_rules')
+        .select('*')
+        .eq('id', data.ruleId)
+        .maybeSingle();
+      if (ruleError) throw ruleError;
+      if (!ruleRow) return failure('notFound', 'Rule not found');
+      rule = ruleRow as BonusPenaltyRule;
+      if (!rule.is_active) return failure('invalidState', 'This rule is inactive');
+      if (rule.store_id && rule.store_id !== data.storeId) {
+        return failure('invalidInput', 'Rule belongs to a different store', {
+          ruleId: ['Select a rule for this store'],
+        });
+      }
+    }
+
+    let amount: number;
+    if (rule) {
+      amount = computeAdjustmentAmount({
+        calculationType: rule.calculation_type,
+        amount: Number(rule.amount),
+        count: data.count ?? 1,
+        base: data.baseAmount ?? 0,
+      });
+    } else {
+      if (data.amount === undefined) {
+        return failure('invalidInput', 'Enter an amount or choose a rule', {
+          amount: ['Enter an amount or choose a rule'],
+        });
+      }
+      amount = Math.round(data.amount * 100) / 100;
+    }
+
+    const { data: created, error } = await supabase
+      .from('bonus_penalty_records')
+      .insert({
+        employee_id: data.employeeId,
+        store_id: data.storeId,
+        rule_id: rule?.id ?? null,
+        amount,
+        reason: data.reason,
+        status: 'proposed',
+        created_by: ctx.userId,
+      })
+      .select('id')
+      .single();
+    if (error) throw error;
+
+    revalidatePath('/bonuses');
+    return ok({ id: created.id as string, amount });
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+export async function reviewAdjustmentAction(input: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const parsed = adjustmentReviewSchema.safeParse(input);
+    if (!parsed.success) return fromZodError(parsed.error);
+
+    const ctx = await requireActionAdmin();
+    const supabase = await createClient();
+
+    const { data: record, error: recordError } = await supabase
+      .from('bonus_penalty_records')
+      .select('*')
+      .eq('id', parsed.data.recordId)
+      .maybeSingle();
+    if (recordError) throw recordError;
+    if (!record) return failure('notFound', 'Adjustment not found');
+    assertActionStoreManage(ctx, record.store_id as string);
+    if (record.status !== 'proposed') {
+      return failure('invalidState', 'This proposal has already been decided');
+    }
+
+    const { error } = await supabase
+      .from('bonus_penalty_records')
+      .update({ status: parsed.data.decision === 'approve' ? 'approved' : 'rejected' })
+      .eq('id', parsed.data.recordId);
+    if (error) throw error;
+
+    revalidatePath('/bonuses');
+    revalidatePath('/dashboard');
+    return ok(undefined);
+  } catch (error) {
+    return toFailure(error);
+  }
+}

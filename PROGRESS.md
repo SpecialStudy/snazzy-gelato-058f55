@@ -1,0 +1,77 @@
+# AndroDex — build status
+
+> Last updated: 2026-12-19. Implementation is complete and a hosted Supabase
+> project has been provisioned, migrated, seeded with the first super admin, and
+> verified. See `README.md` for setup and the smoke checklist.
+
+## State: live Supabase project configured
+
+| Check | Command / target | Result |
+|---|---|---|
+| Types | `npm run typecheck` | clean |
+| Lint | `npm run lint` | 0 errors, 5 warnings (`react-hooks/incompatible-library` from React Hook Form `watch()`) |
+| Unit tests | `npm run test` | 4 files, 30 tests passed |
+| Production build | `npm run build` | succeeded (Next.js 16.5.3, Turbopack); 25 routes |
+| SQL RLS suite | `supabase/tests/rls.test.sql` on hosted project | **passed** (all assertions, rolled back) |
+| Auth smoke | Supabase JS sign-in + RLS | passed; signups blocked; anon reads denied |
+| Dev server | `npm run dev` → http://localhost:3100 | ready |
+
+### Hosted Supabase project
+
+- Project: **androdex** — ref `naruhoyuwmgrzryvvtam` — region `eu-central-1` (Frankfurt) — org "Special study".
+- URL: `https://naruhoyuwmgrzryvvtam.supabase.co`
+- `.env.local` is populated (URL, anon key, service role key, `NEXT_PUBLIC_SITE_URL=http://localhost:3100`). It is gitignored — never commit or share it.
+- All **7** migrations applied via `supabase db push` (including `20260101000600_fix_review_task_enum_cast.sql`).
+- Auth config pushed via `supabase config push`: signups **disabled**, min password length 8, Site URL `http://localhost:3100`, redirect URLs `/auth/callback` and `/reset-password`.
+- First super admin created: `admin@androdex.app` (display name "AndroDex Admin"). Password is stored in `supabase/.temp/admin-credentials.txt` (gitignored). Change it after first login via Settings → Security.
+- DB password for CLI `db push` is in `supabase/.temp/db-password.txt` (gitignored).
+- Local Supabase config lives in `supabase/config.jsonc` (generated with `supabase init`, pulled from remote then edited). Port **3100** is used because a separate OpenHR app already occupies port 3000 on this machine. The existing OpenHR project (`jdldatdnarkfgmgtbnby`, tables `announcements`, `outreach_*`, etc.) was **not modified**.
+
+### Bug found and fixed during live SQL testing
+
+`review_task()` used `CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END` assigned to enum columns, which PostgreSQL types as `text`. Fixed with explicit enum casts in `20260101000200_functions_triggers.sql` and applied to the hosted project through metadata-only migration `20260101000600_fix_review_task_enum_cast.sql`. The full RLS suite then passed.
+
+## What is implemented
+
+**Database (`supabase/migrations/`, apply in filename order)**
+
+| File | Contents |
+|---|---|
+| `20260101000000_extensions_and_enums.sql` | pgcrypto/citext, enums, `try_uuid`, `distance_metres`, `touch_updated_at` |
+| `20260101000100_core_tables.sql` | 16 tables (profiles, stores, memberships, tasks, history, submissions, attachments, attendance, plans, rules, records, performance, notifications, audit, settings, push tokens), FKs, checks, indexes |
+| `20260101000200_functions_triggers.sql` | auth helpers, profile/membership/task/bonus guards, notification + audit triggers, RPCs `advance_task`, `submit_task`, `review_task`, `check_in`, `check_out`, `refresh_overdue_tasks`, `notify_due_soon_tasks`, `recalc_employee_performance`, `log_audit`, `notify_user`; privilege hardening |
+| `20260101000300_rls_policies.sql` | RLS on every table, default deny, per-role/store policies |
+| `20260101000400_storage_and_views.sql` | 3 private buckets + path-scoped storage policies, `v_attendance_daily` |
+| `20260101000500_realtime_notifications.sql` | `notifications` in `supabase_realtime` publication + `REPLICA IDENTITY FULL` |
+| `20260101000600_fix_review_task_enum_cast.sql` | enum casts in `review_task()` (metadata-only, safe to re-apply) |
+
+**Application**
+
+- Config: `package.json` (dev/start on port 3100), `tsconfig.json`, `next.config.ts` (security headers, 40 MB action body limit, PDF font tracing), `postcss.config.mjs`, `eslint.config.mjs`, `vitest.config.mts`, `.env.example`, `.gitignore`, `supabase/config.jsonc`.
+- Auth & shell: `src/proxy.ts` (Next 16 session refresh + route guard), Supabase server/browser/admin clients, login/forgot/reset password, callback route, `AppShell` with sidebar, language/theme menus, realtime notification bell.
+- Pages: dashboard, tasks (list/new/edit/detail with evidence), approvals, attendance (GPS + selfie), plans, performance, bonuses, notifications, stores, employees (list/detail), reports, audit, settings, profile.
+- Server actions for every module with server-side authorization (`requireActionAuth/Admin/SuperAdmin`, `assertActionStoreManage`) and typed `ActionResult` errors.
+- Reports: preview + real `.xlsx` (ExcelJS) and `.pdf` (jsPDF + autotable, embedded DejaVu fonts) via `/api/reports`, RLS-scoped.
+- i18n uz/ru/en with dictionary parity tests; light/dark/system themes.
+
+## Verification notes
+
+- `npm run build` regenerated `tsconfig.json` (`jsx: "react-jsx"`).
+- The 5 remaining lint warnings are informational: Next 16's React Compiler skips memoization for components using React Hook Form's `watch()`.
+- The SQL suite (`supabase/tests/rls.test.sql`) wraps everything in a transaction and rolls back. It was executed successfully against the hosted project via `supabase db query --remote=naruhoyuwmgrzryvvtam --yes -f supabase/tests/rls.test.sql`. The super-admin profile count assertion is `>= 7` because the bootstrapped admin profile already exists.
+- Re-run the SQL suite only against this project (or another disposable/dev database), never production with real data.
+
+## External configuration still to consider
+
+1. Production deploy: set env vars in the hosting provider with `NEXT_PUBLIC_SITE_URL=https://<domain>`, add `https://<domain>/auth/callback` + `/reset-password` to Supabase Auth redirect URLs (and update `supabase/config.jsonc` / push config).
+2. Optional: configure custom SMTP for invites/password resets (default Supabase mailer has strict rate limits).
+3. Optional: schedule `refresh_overdue_tasks()` and `notify_due_soon_tasks()` with `pg_cron` (SQL in README).
+4. Git repo has no commits yet — commit when ready (`.env.local`, `supabase/.temp` are ignored).
+
+## Known limitations (by design)
+
+- Bonus/penalty records are proposals; nothing is auto-deducted from payroll.
+- In-app notifications only (Realtime); no native push or email notifications beyond Supabase Auth emails.
+- `late_grace_minutes` is a global setting; geofence radius is per store.
+- Super-admin performance "submitted" counts aggregate across stores for multi-store employees (minor known limitation).
+- No mock/seed data is shipped.
