@@ -448,7 +448,7 @@ export default async function DashboardPage({
           <CardHeader>
             <div>
               <CardTitle>{t('dashboard.upcomingDeadlines')}</CardTitle>
-              <CardDescription>{t('dashboard.myActiveTasks')}</CardDescription>
+              <CardDescription>{t('dashboard.upcomingHint')}</CardDescription>
             </div>
             <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
               {t('nav.tasks')}

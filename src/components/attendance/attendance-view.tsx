@@ -616,7 +616,7 @@ export function AttendanceView({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[640px] text-sm">
                   <thead className="text-left text-xs text-muted">
                     <tr>
                       <th className="pb-2 pr-3 font-medium">{t('attendance.date')}</th>
@@ -639,7 +639,7 @@ export function AttendanceView({
                             {row.employeeName}
                           </td>
                         )}
-                        <td className="py-2.5 pr-3 text-xs text-muted">{row.storeName}</td>
+                        <td className="py-2.5 pr-3 text-xs whitespace-nowrap text-muted">{row.storeName}</td>
                         <td className="py-2.5 pr-3 whitespace-nowrap">
                           {formatTime(row.checkInTime, locale, row.timezone)}
                           {row.isLate && (

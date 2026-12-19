@@ -181,6 +181,7 @@ const ru: Dictionary = {
     storeComparison: 'Сравнение магазинов',
     performanceRanking: 'Рейтинг сотрудников',
     upcomingDeadlines: 'Ближайшие сроки',
+    upcomingHint: 'Открытые задачи с ближайшим сроком',
     recentSubmissions: 'Ожидают проверки',
     myActiveTasks: 'Ваши открытые задачи',
     checkInNow: 'Перейти к посещаемости',

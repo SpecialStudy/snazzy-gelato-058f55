@@ -96,6 +96,14 @@
 - **v1.0.0 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.0/androdex-1.0.0.apk (1.04 MB, signed, `versionName 1.0.0`, `applicationId uz.androdex.app`).
 - Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
 
+## Native-app redesign & speed pass (2026-12-20)
+
+- Visual refresh: light/dark design tokens (`globals.css`), rounded soft-shadow cards, refreshed buttons/inputs/PageHeader/StatCard/charts and login screen.
+- Mobile app shell: compact glass top bar (brand, page title, notifications, initials avatar), floating pill bottom tab bar (Home, Tasks, Attendance, role tab, More) and a bottom-sheet "More" menu with language, theme and sign-out; `viewport-fit=cover`, safe-area padding, tap-highlight removal and native press states.
+- Desktop shell: dark navy command sidebar with lime active indicator and glass top bar.
+- Speed: `vercel.json` pins functions to `fra1` (Frankfurt, near Tashkent and Supabase `eu-central-1`); Supabase JWT verification now uses local `getClaims()` (cached ES256 JWKS) instead of network `getUser()` in proxy and server guards; added dashboard `loading.tsx` skeleton; dashboard charts are lazy-loaded via `next/dynamic`.
+- Shared web assets update existing APK installs immediately; no APK rebuild is required for these UI/performance changes.
+
 ## Known limitations (by design)
 
 - Bonus/penalty records are proposals; nothing is auto-deducted from payroll.

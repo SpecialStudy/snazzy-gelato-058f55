@@ -131,9 +131,9 @@ export function LoginForm({
       </Button>
 
       <p className="text-center text-xs leading-relaxed text-muted">{t('auth.inviteOnly')}</p>
-      <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted">
-        <Lock className="size-3" aria-hidden />
-        {t('auth.secureSession')}
+      <p className="flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-muted">
+        <Lock className="mt-[3px] size-3 shrink-0" aria-hidden />
+        <span>{t('auth.secureSession')}</span>
       </p>
     </form>
   );

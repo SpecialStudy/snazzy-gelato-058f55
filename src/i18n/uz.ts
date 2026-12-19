@@ -181,6 +181,7 @@ const uz: Dictionary = {
     storeComparison: 'Do‘konlar taqqosi',
     performanceRanking: 'Xodimlar reytingi',
     upcomingDeadlines: 'Yaqin muddatlar',
+    upcomingHint: 'Muddati yaqin ochiq vazifalar',
     recentSubmissions: 'Tasdiqlash kutilmoqda',
     myActiveTasks: 'Sizning ochiq vazifalaringiz',
     checkInNow: 'Davomatga o‘tish',

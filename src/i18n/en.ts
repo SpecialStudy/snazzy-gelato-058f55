@@ -179,6 +179,7 @@ const en = {
     storeComparison: 'Store comparison',
     performanceRanking: 'Employee performance ranking',
     upcomingDeadlines: 'Upcoming deadlines',
+    upcomingHint: 'Open tasks with the nearest deadline',
     recentSubmissions: 'Waiting for review',
     myActiveTasks: 'Your open tasks',
     checkInNow: 'Go to attendance',
