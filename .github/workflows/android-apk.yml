@@ -93,11 +93,22 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -o pipefail
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease --no-daemon \
-            -PAPP_VERSION_NAME="${{ steps.ver.outputs.version_name }}" \
-            -PAPP_VERSION_CODE="${{ steps.ver.outputs.version_code }}"
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon \
+              -PAPP_VERSION_NAME="${{ steps.ver.outputs.version_name }}" \
+              -PAPP_VERSION_CODE="${{ steps.ver.outputs.version_code }}" 2>&1 | tee /tmp/gradle-build.log; then
+              exit 0
+            fi
+            if ! grep -qE '429|Too Many Requests|Could not GET|Could not resolve|Read timed out|Connection reset|Could not download' /tmp/gradle-build.log; then
+              exit 1
+            fi
+            echo "::warning::Transient repository failure, retrying Gradle build (attempt $attempt of 3)..."
+            sleep 30
+          done
+          exit 1
 
       - name: Collect APK
         run: |
