@@ -18,6 +18,63 @@ function safeDate(value: string | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+const UZ_MONTHS_SHORT = [
+  'yan', 'fev', 'mar', 'apr', 'may', 'iyn',
+  'iyl', 'avg', 'sen', 'okt', 'noy', 'dek',
+];
+
+type ZonedParts = {
+  year: string;
+  month: string;
+  day: string;
+  hour: string;
+  minute: string;
+};
+
+// Chromium has no `uz-UZ` ICU locale data (it falls back to English-ish
+// patterns) while Node ships full ICU, which breaks SSR hydration and shows
+// mixed-language dates on Android WebView. Format numeric zone parts via
+// `en-CA` (supported everywhere) and assemble Uzbek strings ourselves.
+function zonedParts(d: Date, timeZone: string): ZonedParts {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(d);
+  const map: Record<string, string> = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') map[part.type] = part.value;
+  }
+  return {
+    year: map.year ?? '',
+    month: map.month ?? '',
+    day: map.day ?? '',
+    hour: map.hour ?? '',
+    minute: map.minute ?? '',
+  };
+}
+
+function uzDate(d: Date, timeZone: string): string {
+  const p = zonedParts(d, timeZone);
+  const month = UZ_MONTHS_SHORT[Number(p.month) - 1] ?? p.month;
+  return `${p.day}-${month}, ${p.year}`;
+}
+
+function uzNumber(
+  value: number,
+  minimumFractionDigits = 0,
+  maximumFractionDigits = 3,
+): string {
+  return new Intl.NumberFormat('ru-RU', {
+    minimumFractionDigits,
+    maximumFractionDigits,
+  }).format(value);
+}
+
 export function formatDate(
   value: string | Date | null | undefined,
   locale: Locale,
@@ -25,6 +82,7 @@ export function formatDate(
 ): string {
   const d = safeDate(value);
   if (!d) return '—';
+  if (locale === 'uz') return uzDate(d, timeZone);
   return new Intl.DateTimeFormat(intlLocale(locale), {
     day: '2-digit',
     month: 'short',
@@ -40,6 +98,10 @@ export function formatDateTime(
 ): string {
   const d = safeDate(value);
   if (!d) return '—';
+  if (locale === 'uz') {
+    const p = zonedParts(d, timeZone);
+    return `${uzDate(d, timeZone)}, ${p.hour}:${p.minute}`;
+  }
   return new Intl.DateTimeFormat(intlLocale(locale), {
     day: '2-digit',
     month: 'short',
@@ -57,6 +119,10 @@ export function formatTime(
 ): string {
   const d = safeDate(value);
   if (!d) return '—';
+  if (locale === 'uz') {
+    const p = zonedParts(d, timeZone);
+    return `${p.hour}:${p.minute}`;
+  }
   return new Intl.DateTimeFormat(intlLocale(locale), {
     hour: '2-digit',
     minute: '2-digit',
@@ -66,11 +132,13 @@ export function formatTime(
 
 export function formatNumber(value: number | null | undefined, locale: Locale): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (locale === 'uz') return uzNumber(value);
   return new Intl.NumberFormat(intlLocale(locale)).format(value);
 }
 
 export function formatCurrency(value: number | null | undefined, locale: Locale): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (locale === 'uz') return `${uzNumber(value, 0, 0)} so\u02BBm`;
   try {
     return new Intl.NumberFormat(intlLocale(locale), {
       style: 'currency',
@@ -84,6 +152,7 @@ export function formatCurrency(value: number | null | undefined, locale: Locale)
 
 export function formatPercent(value: number | null | undefined, locale: Locale, digits = 0): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (locale === 'uz') return `${uzNumber(value, digits, digits)}%`;
   return new Intl.NumberFormat(intlLocale(locale), {
     style: 'percent',
     maximumFractionDigits: digits,
@@ -112,7 +181,6 @@ export function formatRelative(
   if (!d) return '—';
   const diffMs = d.getTime() - now.getTime();
   const abs = Math.abs(diffMs);
-  const rtf = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: 'auto' });
   const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
     ['year', 365 * 24 * 3600 * 1000],
     ['month', 30 * 24 * 3600 * 1000],
@@ -120,6 +188,33 @@ export function formatRelative(
     ['hour', 3600 * 1000],
     ['minute', 60 * 1000],
   ];
+  if (locale === 'uz') {
+    // Chromium falls back to English for `uz-UZ` RelativeTimeFormat, so build
+    // the Uzbek strings deterministically on both server and client.
+    let unit: Intl.RelativeTimeFormatUnit = 'minute';
+    let unitMs = 60 * 1000;
+    for (const [u, ms] of units) {
+      if (abs >= ms || u === 'minute') {
+        unit = u;
+        unitMs = ms;
+        break;
+      }
+    }
+    const amount = Math.round(diffMs / unitMs);
+    if (amount === 0) return 'hozir';
+    if (unit === 'day' && amount === 1) return 'ertaga';
+    if (unit === 'day' && amount === -1) return 'kecha';
+    const names: Record<string, string> = {
+      year: 'yil',
+      month: 'oy',
+      day: 'kun',
+      hour: 'soat',
+      minute: 'daqiqa',
+    };
+    const name = names[unit] ?? unit;
+    return amount > 0 ? `${amount} ${name}dan keyin` : `${Math.abs(amount)} ${name} oldin`;
+  }
+  const rtf = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: 'auto' });
   for (const [unit, ms] of units) {
     if (abs >= ms || unit === 'minute') {
       return rtf.format(Math.round(diffMs / ms), unit);

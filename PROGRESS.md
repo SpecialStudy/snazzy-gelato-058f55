@@ -74,6 +74,14 @@
 - The SQL suite (`supabase/tests/rls.test.sql`) wraps everything in a transaction and rolls back. It was executed successfully against the hosted project via `supabase db query --remote=naruhoyuwmgrzryvvtam --yes -f supabase/tests/rls.test.sql`. The super-admin profile count assertion is `>= 7` because the bootstrapped admin profile already exists.
 - Re-run the SQL suite only against this project (or another disposable/dev database), never production with real data.
 
+## Demo data (2026-12-20)
+
+- Store: `AndroDex Demo Supermarket` (Toshkent, Chilonzor; 41.2856, 69.2034; 200 m geofence; 09:00–21:00 Asia/Tashkent).
+- Demo accounts: 1 store admin (`demo.admin@androdex.app`) and 3 employees (`demo.aziz@`, `demo.malika@`, `demo.jasur@`). Passwords are intentionally not stored in the repository.
+- Seeded data: 8 tasks across `new`, `accepted`, `in_progress`, `submitted`, `approved` (2), `overdue`, `rejected`; 11 attendance rows (1 open shift); 2 plans; 2 bonus/penalty rules; 3 bonus/penalty proposals.
+- Verified via 21 API/DB checks (task accept/start/submit/review flow, geofence check-in/out, RLS visibility, performance recalculation) and the production UI (`/dashboard`, `/tasks`, `/employees`, `/attendance`).
+- Fixed Uzbek formatting (`src/lib/format.ts`): Chromium lacks `uz-UZ` ICU data, so dates/numbers/relative times are now formatted deterministically to avoid SSR hydration mismatches and mixed-language labels on Android WebView.
+
 ## External configuration still to consider
 
 1. Optional: configure custom SMTP for invites/password resets (default Supabase mailer has strict rate limits).
