@@ -621,6 +621,12 @@ const uz: Dictionary = {
     reject: 'Rad etish',
     approveConfirm: 'Ushbu tuzatish taklifi tasdiqlansinmi?',
     rejectConfirm: 'Ushbu tuzatish taklifi rad etilsinmi?',
+    approveTitle: 'Tuzatishni tasdiqlash',
+    rejectTitle: 'Tuzatishni rad etish',
+    decisionHint:
+      'Qaror sababi audit jurnaliga yoziladi. O‘zingiz yaratgan yoki sizga tegishli yozuvni o‘zingiz tasdiqlay olmaysiz.',
+    decisionReason: 'Qaror sababi',
+    decisionReasonPlaceholder: 'Qarorni asoslab bering (kamida 3 ta belgi)…',
     deleteRuleConfirm: 'Qoida o‘chirilsinmi? Mavjud yozuvlar summasini saqlab qoladi.',
     ruleCreated: 'Qoida yaratildi',
     ruleUpdated: 'Qoida yangilandi',

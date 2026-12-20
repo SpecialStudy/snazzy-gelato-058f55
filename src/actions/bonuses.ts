@@ -11,7 +11,8 @@ import {
   ruleIdSchema,
   ruleSchema,
 } from '@/lib/validation';
-import type { BonusPenaltyRule } from '@/lib/types';
+import { callRpc } from '@/lib/storage/signed';
+import type { BonusPenaltyRecord, BonusPenaltyRule } from '@/lib/types';
 
 export async function saveRuleAction(input: unknown): Promise<ActionResult<{ id: string }>> {
   try {
@@ -222,7 +223,7 @@ export async function reviewAdjustmentAction(input: unknown): Promise<ActionResu
 
     const { data: record, error: recordError } = await supabase
       .from('bonus_penalty_records')
-      .select('*')
+      .select('id, store_id, status')
       .eq('id', parsed.data.recordId)
       .maybeSingle();
     if (recordError) throw recordError;
@@ -232,11 +233,14 @@ export async function reviewAdjustmentAction(input: unknown): Promise<ActionResu
       return failure('invalidState', 'This proposal has already been decided');
     }
 
-    const { error } = await supabase
-      .from('bonus_penalty_records')
-      .update({ status: parsed.data.decision === 'approve' ? 'approved' : 'rejected' })
-      .eq('id', parsed.data.recordId);
-    if (error) throw error;
+    // Decisions must go through the SECURITY DEFINER RPC: it enforces the
+    // proposed -> approved/rejected state machine, separation of duties
+    // (never self-approval), a documented reason and immutable audit trail.
+    await callRpc<BonusPenaltyRecord>(supabase, 'review_bonus_record', {
+      p_record_id: parsed.data.recordId,
+      p_decision: parsed.data.decision,
+      p_reason: parsed.data.reason,
+    });
 
     revalidatePath('/bonuses');
     revalidatePath('/dashboard');

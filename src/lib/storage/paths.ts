@@ -9,26 +9,13 @@ import {
   extensionForMime,
 } from '@/lib/domain';
 import { AppError } from '@/lib/errors';
+import { validateUploadData } from '@/lib/storage/file-validation';
 
 export const TASK_EVIDENCE_BUCKET = 'task-evidence';
 export const ATTENDANCE_PHOTOS_BUCKET = 'attendance-photos';
 export const AVATARS_BUCKET = 'avatars';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** MIME inferred from the filename extension when the browser sends an empty type (e.g. HEIC). */
-function inferMime(name: string, fallback: string): string {
-  const ext = name.toLowerCase().split('.').pop() ?? '';
-  const map: Record<string, string> = {
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    heic: 'image/heic',
-    pdf: 'application/pdf',
-  };
-  return fallback || map[ext] || '';
-}
 
 export interface ValidatedFile {
   name: string;
@@ -39,8 +26,8 @@ export interface ValidatedFile {
 
 /**
  * Validate an uploaded file against an allow-list of MIME types and a byte
- * limit. The storage extension is always derived from the verified MIME type,
- * never from the client-supplied filename.
+ * limit. Content magic bytes are checked and the storage extension is always
+ * derived from the verified type, never from the client-supplied filename.
  */
 export async function validateUpload(
   file: unknown,
@@ -49,15 +36,29 @@ export async function validateUpload(
   if (!(file instanceof File) || file.size === 0) {
     throw new AppError('uploadFailed', 'Empty or missing file');
   }
-  const type = inferMime(file.name || 'file', file.type);
-  if (!options.allowed.includes(type) || !extensionForMime(type)) {
-    throw new AppError('uploadInvalidType');
-  }
   if (file.size > options.maxBytes) {
     throw new AppError('uploadTooLarge');
   }
   const bytes = await file.arrayBuffer();
-  return { name: (file.name || 'file').slice(0, 200), type, size: file.size, bytes };
+  let verified: { name: string; type: string; size: number };
+  try {
+    verified = validateUploadData({
+      name: file.name || 'file',
+      size: file.size,
+      bytes: new Uint8Array(bytes),
+      allowed: options.allowed,
+      maxBytes: options.maxBytes,
+    });
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error && 'code' in error
+        ? (error as { code: unknown }).code
+        : null;
+    if (code === 'uploadTooLarge') throw new AppError('uploadTooLarge');
+    if (code === 'uploadInvalidType') throw new AppError('uploadInvalidType');
+    throw new AppError('uploadFailed', error instanceof Error ? error.message : 'Upload failed');
+  }
+  return { ...verified, bytes };
 }
 
 export function validateEvidenceFile(file: unknown): Promise<ValidatedFile> {

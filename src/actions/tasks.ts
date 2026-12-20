@@ -22,7 +22,7 @@ import {
   validateEvidenceFile,
   type ValidatedFile,
 } from '@/lib/storage/paths';
-import { callRpc, removeObject, uploadObject } from '@/lib/storage/signed';
+import { callRpc, logStorageEvent, removeObject, uploadObject } from '@/lib/storage/signed';
 import type { Task, TaskStatus } from '@/lib/types';
 
 const MAX_EVIDENCE_FILES = 4;
@@ -317,6 +317,7 @@ export async function submitTaskAction(formData: FormData): Promise<ActionResult
       const path = taskEvidencePath(task.store_id, ctx.userId, file.type);
       await uploadObject(supabase, TASK_EVIDENCE_BUCKET, path, file);
       uploadedPaths.push(path);
+      await logStorageEvent(supabase, TASK_EVIDENCE_BUCKET, path, 'storage.uploaded');
       attachments.push({
         storage_path: path,
         file_name: file.name,
@@ -351,7 +352,10 @@ export async function submitTaskAction(formData: FormData): Promise<ActionResult
       try {
         const supabase = await createClient();
         await Promise.all(
-          uploadedPaths.map((path) => removeObject(supabase, TASK_EVIDENCE_BUCKET, path)),
+          uploadedPaths.map(async (path) => {
+            await logStorageEvent(supabase, TASK_EVIDENCE_BUCKET, path, 'storage.deleted');
+            await removeObject(supabase, TASK_EVIDENCE_BUCKET, path);
+          }),
         );
       } catch {
         // best-effort cleanup

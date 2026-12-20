@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateString } from '@/lib/domain';
+import { isValidDateString, isValidTimeZone } from '@/lib/domain';
 
 // ---------------------------------------------------------------------------
 // Reusable primitives
@@ -95,7 +95,12 @@ export const storeSchema = z
       .optional()
       .transform((v) => (v ? v : null)),
     phone: optionalPhone,
-    timezone: z.string().trim().min(1).max(64),
+    timezone: z
+      .string()
+      .trim()
+      .min(1, 'Timezone is required')
+      .max(64)
+      .refine(isValidTimeZone, 'Enter a valid IANA timezone'),
     latitude: z.number().min(-90, 'Latitude must be between -90 and 90').max(90).nullable(),
     longitude: z.number().min(-180, 'Longitude must be between -180 and 180').max(180).nullable(),
     geofenceRadius: z
@@ -235,23 +240,64 @@ export const reviewSchema = z
 const coordinate = (min: number, max: number) =>
   z.number().min(min, 'Invalid coordinate').max(max, 'Invalid coordinate').nullable();
 
-export const checkInSchema = z.object({
-  storeId: uuidField,
-  latitude: coordinate(-90, 90),
-  longitude: coordinate(-180, 180),
-  notes: z
-    .string()
-    .trim()
-    .max(2000)
-    .optional()
-    .transform((v) => (v ? v : null)),
-});
+export const checkInSchema = z
+  .object({
+    storeId: uuidField,
+    latitude: coordinate(-90, 90),
+    longitude: coordinate(-180, 180),
+    notes: z
+      .string()
+      .trim()
+      .max(2000)
+      .optional()
+      .transform((v) => (v ? v : null)),
+  })
+  .superRefine((value, ctx) => {
+    if ((value.latitude === null) !== (value.longitude === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['latitude'],
+        message: 'Provide both latitude and longitude, or neither',
+      });
+    }
+  });
 
-export const checkOutSchema = z.object({
-  attendanceId: uuidField,
-  latitude: coordinate(-90, 90),
-  longitude: coordinate(-180, 180),
-});
+export const checkOutSchema = z
+  .object({
+    attendanceId: uuidField,
+    latitude: coordinate(-90, 90),
+    longitude: coordinate(-180, 180),
+  })
+  .superRefine((value, ctx) => {
+    if ((value.latitude === null) !== (value.longitude === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['latitude'],
+        message: 'Provide both latitude and longitude, or neither',
+      });
+    }
+  });
+
+export const overrideCheckOutSchema = z
+  .object({
+    attendanceId: uuidField,
+    reason: z
+      .string()
+      .trim()
+      .min(5, 'Explain why the attendance exception is required')
+      .max(1000, 'Reason is too long'),
+    latitude: coordinate(-90, 90).optional().default(null),
+    longitude: coordinate(-180, 180).optional().default(null),
+  })
+  .superRefine((value, ctx) => {
+    if ((value.latitude === null) !== (value.longitude === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['latitude'],
+        message: 'Provide both latitude and longitude, or neither',
+      });
+    }
+  });
 
 // ---------------------------------------------------------------------------
 // Plans
@@ -335,6 +381,11 @@ export const adjustmentProposalSchema = z.object({
 export const adjustmentReviewSchema = z.object({
   recordId: uuidField,
   decision: z.enum(['approve', 'reject']),
+  reason: z
+    .string()
+    .trim()
+    .min(3, 'Please provide a decision reason')
+    .max(2000, 'Reason is too long'),
 });
 
 // ---------------------------------------------------------------------------

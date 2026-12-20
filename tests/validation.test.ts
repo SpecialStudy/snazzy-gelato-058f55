@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   adjustmentProposalSchema,
+  adjustmentReviewSchema,
   checkInSchema,
+  checkOutSchema,
   employeeCreateSchema,
   employeeUpdateSchema,
   loginSchema,
+  overrideCheckOutSchema,
   passwordSchema,
   planSchema,
   preferencesSchema,
@@ -56,6 +59,9 @@ describe('validation schemas', () => {
     expect(storeSchema.safeParse({ ...base, workEnd: '09:00' }).success).toBe(false);
     expect(storeSchema.safeParse({ ...base, geofenceRadius: 10 }).success).toBe(false);
     expect(storeSchema.safeParse({ ...base, workStart: '9:00' }).success).toBe(false);
+    expect(storeSchema.safeParse({ ...base, timezone: 'Mars/Olympus' }).success).toBe(false);
+    expect(storeSchema.safeParse({ ...base, timezone: '   ' }).success).toBe(false);
+    expect(storeSchema.safeParse({ ...base, timezone: 'Europe/Berlin' }).success).toBe(true);
   });
 
   it('requires store admins to have a store', () => {
@@ -95,10 +101,67 @@ describe('validation schemas', () => {
     expect(reviewSchema.safeParse({ submissionId: uuid(1), decision: 'reject', comment: 'Add photos' }).success).toBe(true);
   });
 
-  it('validates attendance coordinates', () => {
+  it('validates attendance coordinates and enforces coordinate pairing', () => {
     expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: 41.3, longitude: 69.2 }).success).toBe(true);
-    expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: null, longitude: 69.2 }).success).toBe(true);
+    expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: null, longitude: null }).success).toBe(true);
+    expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: null, longitude: 69.2 }).success).toBe(false);
+    expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: 41.3, longitude: null }).success).toBe(false);
     expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: 95, longitude: 69.2 }).success).toBe(false);
+    expect(checkInSchema.safeParse({ storeId: uuid(1), latitude: 41.3, longitude: 181 }).success).toBe(false);
+
+    expect(checkOutSchema.safeParse({ attendanceId: uuid(2), latitude: null, longitude: null }).success).toBe(true);
+    expect(checkOutSchema.safeParse({ attendanceId: uuid(2), latitude: 41.3, longitude: 69.2 }).success).toBe(true);
+    expect(checkOutSchema.safeParse({ attendanceId: uuid(2), latitude: null, longitude: 69.2 }).success).toBe(false);
+    expect(checkOutSchema.safeParse({ attendanceId: uuid(2), latitude: 41.3, longitude: null }).success).toBe(false);
+    expect(checkOutSchema.safeParse({ attendanceId: uuid(2), latitude: -90, longitude: 180 }).success).toBe(true);
+    expect(checkOutSchema.safeParse({ attendanceId: uuid(2), latitude: -90.1, longitude: 0 }).success).toBe(false);
+  });
+
+  it('requires documented reasons for overrides and adjustment decisions', () => {
+    expect(
+      overrideCheckOutSchema.safeParse({ attendanceId: uuid(1), reason: 'Device GPS failed on site' })
+        .success,
+    ).toBe(true);
+    expect(
+      overrideCheckOutSchema.safeParse({
+        attendanceId: uuid(1),
+        reason: 'Device GPS failed on site',
+        latitude: 41.3,
+        longitude: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      overrideCheckOutSchema.safeParse({ attendanceId: uuid(1), reason: 'nope' }).success,
+    ).toBe(false);
+    expect(
+      overrideCheckOutSchema.safeParse({ attendanceId: uuid(1), reason: 'x'.repeat(1001) }).success,
+    ).toBe(false);
+
+    expect(
+      adjustmentReviewSchema.safeParse({
+        recordId: uuid(1),
+        decision: 'approve',
+        reason: 'Verified with shift supervisor',
+      }).success,
+    ).toBe(true);
+    expect(
+      adjustmentReviewSchema.safeParse({ recordId: uuid(1), decision: 'reject', reason: '' })
+        .success,
+    ).toBe(false);
+    expect(
+      adjustmentReviewSchema.safeParse({ recordId: uuid(1), decision: 'reject', reason: 'no' })
+        .success,
+    ).toBe(false);
+    expect(
+      adjustmentReviewSchema.safeParse({ recordId: uuid(1), decision: 'approve' }).success,
+    ).toBe(false);
+    expect(
+      adjustmentReviewSchema.safeParse({
+        recordId: uuid(1),
+        decision: 'approve',
+        reason: 'x'.repeat(2001),
+      }).success,
+    ).toBe(false);
   });
 
   it('validates plans and bonus rules', () => {

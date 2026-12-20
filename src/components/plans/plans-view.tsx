@@ -24,7 +24,7 @@ import {
 import { applyFieldErrors, zodIssuesToFieldErrors } from '@/components/forms/form-utils';
 import { deletePlanAction, savePlanAction } from '@/actions/plans';
 import { planSchema, type FormInput } from '@/lib/validation';
-import { PERIOD_TYPES, periodRange } from '@/lib/domain';
+import { PERIOD_TYPES, normalizeTimeZone, periodRange } from '@/lib/domain';
 import { formatDate, formatNumber, formatPercent } from '@/lib/format';
 import type { PeriodType } from '@/lib/types';
 
@@ -47,6 +47,7 @@ export interface PlanStoreOption {
   id: string;
   name: string;
   isActive: boolean;
+  timezone: string;
 }
 
 export interface PlanEmployeeOption {
@@ -68,8 +69,8 @@ const PLAN_FIELDS = [
   'endDate',
 ] as const;
 
-function defaultDates(): { startDate: string; endDate: string } {
-  const range = periodRange('monthly');
+function defaultDates(timeZone: string): { startDate: string; endDate: string } {
+  const range = periodRange('monthly', new Date(), normalizeTimeZone(timeZone));
   return { startDate: range.from, endDate: range.to };
 }
 
@@ -313,7 +314,9 @@ function PlanFormModal({
   const toast = useToast();
   const router = useRouter();
   const [banner, setBanner] = useState<string | null>(null);
-  const dates = useMemo(defaultDates, []);
+  const initialStoreId = plan?.storeId ?? stores[0]?.id ?? '';
+  const initialStore = stores.find((store) => store.id === initialStoreId);
+  const dates = useMemo(() => defaultDates(initialStore?.timezone ?? 'UTC'), [initialStore?.timezone]);
 
   const {
     register,
@@ -323,7 +326,7 @@ function PlanFormModal({
     formState: { errors, isSubmitting },
   } = useForm<PlanFormValues>({
     defaultValues: {
-      storeId: plan?.storeId ?? stores[0]?.id ?? '',
+      storeId: initialStoreId,
       employeeId: plan?.employeeId ?? '',
       title: plan?.title ?? '',
       description: plan?.description ?? '',

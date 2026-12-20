@@ -32,7 +32,7 @@ import { Badge, PRIORITY_TONE, TASK_STATUS_TONE } from '@/components/ui/badge';
 import { TaskWorkflow } from '@/components/tasks/task-workflow';
 import { TaskAdminActions } from '@/components/tasks/task-admin-actions';
 import { ReviewSubmission } from '@/components/tasks/review-submission';
-import { canTransition, isTaskOverdue } from '@/lib/domain';
+import { canTransition, isTaskOverdue, normalizeTimeZone } from '@/lib/domain';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import type {
   Profile,
@@ -94,7 +94,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   }
 
   const store = (storeRes.data ?? null) as Store | null;
-  const timezone = store?.timezone ?? 'Asia/Tashkent';
+  const timezone = normalizeTimeZone(store?.timezone);
   const profileNames = new Map(
     ((profilesRes.data ?? []) as Array<Pick<Profile, 'id' | 'full_name' | 'role'>>).map((p) => [
       p.id,

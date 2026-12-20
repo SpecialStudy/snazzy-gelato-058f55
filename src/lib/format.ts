@@ -1,4 +1,5 @@
 import type { Locale } from '@/lib/types';
+import { normalizeTimeZone } from '@/lib/domain';
 
 const INTL_LOCALE: Record<Locale, string> = {
   uz: 'uz-UZ',
@@ -37,7 +38,7 @@ type ZonedParts = {
 // `en-CA` (supported everywhere) and assemble Uzbek strings ourselves.
 function zonedParts(d: Date, timeZone: string): ZonedParts {
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
+    timeZone: normalizeTimeZone(timeZone),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -82,12 +83,13 @@ export function formatDate(
 ): string {
   const d = safeDate(value);
   if (!d) return '—';
-  if (locale === 'uz') return uzDate(d, timeZone);
+  const tz = normalizeTimeZone(timeZone);
+  if (locale === 'uz') return uzDate(d, tz);
   return new Intl.DateTimeFormat(intlLocale(locale), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-    timeZone,
+    timeZone: tz,
   }).format(d);
 }
 
@@ -98,9 +100,10 @@ export function formatDateTime(
 ): string {
   const d = safeDate(value);
   if (!d) return '—';
+  const tz = normalizeTimeZone(timeZone);
   if (locale === 'uz') {
-    const p = zonedParts(d, timeZone);
-    return `${uzDate(d, timeZone)}, ${p.hour}:${p.minute}`;
+    const p = zonedParts(d, tz);
+    return `${uzDate(d, tz)}, ${p.hour}:${p.minute}`;
   }
   return new Intl.DateTimeFormat(intlLocale(locale), {
     day: '2-digit',
@@ -108,7 +111,7 @@ export function formatDateTime(
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone,
+    timeZone: tz,
   }).format(d);
 }
 
@@ -119,14 +122,15 @@ export function formatTime(
 ): string {
   const d = safeDate(value);
   if (!d) return '—';
+  const tz = normalizeTimeZone(timeZone);
   if (locale === 'uz') {
-    const p = zonedParts(d, timeZone);
+    const p = zonedParts(d, tz);
     return `${p.hour}:${p.minute}`;
   }
   return new Intl.DateTimeFormat(intlLocale(locale), {
     hour: '2-digit',
     minute: '2-digit',
-    timeZone,
+    timeZone: tz,
   }).format(d);
 }
 

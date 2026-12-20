@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireAuth } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
 import { createClient } from '@/lib/supabase/server';
-import { isValidDateString, periodRange } from '@/lib/domain';
+import { isValidDateString, normalizeTimeZone, periodRange } from '@/lib/domain';
 import {
   PerformanceView,
   type PerformanceRankRow,
@@ -23,7 +23,21 @@ export default async function PerformancePage({
   const params = await searchParams;
   const supabase = await createClient();
 
-  const defaults = periodRange('monthly');
+  const canManage = ctx.role !== 'employee';
+
+  const { data: storeRows, error: storesError } = await supabase
+    .from('stores')
+    .select('id, name, is_active, timezone')
+    .order('name');
+  if (storesError) console.error('[androdex:performance] stores:', storesError.message);
+
+  const allStores = (storeRows ?? []) as Array<Pick<Store, 'id' | 'name' | 'is_active' | 'timezone'>>;
+  const selectedStore =
+    canManage && params.store
+      ? allStores.find((store) => store.id === params.store) ?? null
+      : null;
+  const defaultTz = normalizeTimeZone(selectedStore?.timezone ?? allStores[0]?.timezone);
+  const defaults = periodRange('monthly', new Date(), defaultTz);
   let from = params.from && isValidDateString(params.from) ? params.from : defaults.from;
   let to = params.to && isValidDateString(params.to) ? params.to : defaults.to;
   if (from > to) {
@@ -31,25 +45,12 @@ export default async function PerformancePage({
     to = defaults.to;
   }
 
-  const canManage = ctx.role !== 'employee';
-
-  const { data: storeRows, error: storesError } = await supabase
-    .from('stores')
-    .select('id, name, is_active')
-    .order('name');
-  if (storesError) console.error('[androdex:performance] stores:', storesError.message);
-
-  const allStores = (storeRows ?? []) as Array<Pick<Store, 'id' | 'name' | 'is_active'>>;
   const storeNameById = new Map(allStores.map((store) => [store.id, store.name]));
-  const stores: PerformanceStoreOption[] = (canManage ? allStores : allStores).map((store) => ({
+  const stores: PerformanceStoreOption[] = allStores.map((store) => ({
     id: store.id,
     name: store.name,
   }));
-
-  const storeId =
-    canManage && params.store && allStores.some((store) => store.id === params.store)
-      ? params.store
-      : null;
+  const storeId = selectedStore ? selectedStore.id : null;
 
   let recordsQuery = supabase
     .from('performance_records')

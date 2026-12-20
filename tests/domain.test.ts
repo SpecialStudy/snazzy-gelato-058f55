@@ -6,6 +6,7 @@ import {
   computeAdjustmentAmount,
   computePerformanceScore,
   dateInTimeZone,
+  dayRangeToUtc,
   distanceMetres,
   extensionForMime,
   isEarlyLeave,
@@ -13,8 +14,11 @@ import {
   isTaskOpen,
   isTaskOverdue,
   isValidDateString,
+  isValidTimeZone,
   isWithinGeofence,
+  localMidnightToUtc,
   minutesInTimeZone,
+  normalizeTimeZone,
   parseTimeToMinutes,
   periodRange,
 } from '@/lib/domain';
@@ -123,6 +127,81 @@ describe('periods and dates', () => {
     expect(dateInTimeZone('Asia/Tashkent', new Date('2026-05-17T19:30:00Z'))).toBe('2026-05-18');
     expect(minutesInTimeZone('2026-05-17T04:05:00Z', 'Asia/Tashkent')).toBe(9 * 60 + 5);
     expect(parseTimeToMinutes('09:30:00')).toBe(570);
+  });
+
+  it('validates store timezones and safely falls back to UTC for invalid values', () => {
+    expect(isValidTimeZone('Asia/Tashkent')).toBe(true);
+    expect(isValidTimeZone('America/New_York')).toBe(true);
+    expect(isValidTimeZone('UTC')).toBe(true);
+    expect(isValidTimeZone('')).toBe(false);
+    expect(isValidTimeZone('Mars/Olympus')).toBe(false);
+    expect(isValidTimeZone('not a timezone')).toBe(false);
+
+    expect(normalizeTimeZone('Europe/Berlin')).toBe('Europe/Berlin');
+    expect(normalizeTimeZone('Mars/Olympus')).toBe('UTC');
+    expect(normalizeTimeZone(null)).toBe('UTC');
+    expect(dateInTimeZone('Mars/Olympus', new Date('2026-05-17T23:30:00Z'))).toBe('2026-05-17');
+    expect(minutesInTimeZone('2026-05-17T04:05:00Z', 'Mars/Olympus')).toBe(4 * 60 + 5);
+    expect(periodRange('daily', new Date('2026-05-31T19:00:00Z'), 'Mars/Olympus')).toEqual({
+      from: '2026-05-31',
+      to: '2026-05-31',
+    });
+  });
+
+  it('uses the store timezone for month-end and year-end period boundaries', () => {
+    // 19:00 UTC on May 31 is already 00:00 on June 1 in Asia/Tashkent (UTC+5).
+    const monthEnd = new Date('2026-05-31T19:00:00Z');
+    expect(periodRange('daily', monthEnd, 'Asia/Tashkent')).toEqual({
+      from: '2026-06-01',
+      to: '2026-06-01',
+    });
+    expect(periodRange('monthly', monthEnd, 'Asia/Tashkent')).toEqual({
+      from: '2026-06-01',
+      to: '2026-06-30',
+    });
+    expect(periodRange('monthly', monthEnd, 'UTC')).toEqual({
+      from: '2026-05-01',
+      to: '2026-05-31',
+    });
+
+    // 20:00 UTC on Dec 31, 2025 is New Year's Day 2026 in Tashkent.
+    const yearEnd = new Date('2025-12-31T20:00:00Z');
+    expect(periodRange('annual', yearEnd, 'Asia/Tashkent')).toEqual({
+      from: '2026-01-01',
+      to: '2026-12-31',
+    });
+    expect(periodRange('quarterly', yearEnd, 'Asia/Tashkent')).toEqual({
+      from: '2026-01-01',
+      to: '2026-03-31',
+    });
+    expect(periodRange('weekly', yearEnd, 'Asia/Tashkent')).toEqual({
+      from: '2025-12-29',
+      to: '2026-01-04',
+    });
+    expect(periodRange('annual', yearEnd, 'UTC')).toEqual({
+      from: '2025-01-01',
+      to: '2025-12-31',
+    });
+  });
+
+  it('converts local calendar bounds to UTC across DST transitions', () => {
+    expect(localMidnightToUtc('2026-03-08', 'America/New_York').toISOString()).toBe(
+      '2026-03-08T05:00:00.000Z',
+    );
+    // Spring-forward day is 23 hours long.
+    expect(dayRangeToUtc('2026-03-08', '2026-03-08', 'America/New_York')).toEqual({
+      start: '2026-03-08T05:00:00.000Z',
+      endExclusive: '2026-03-09T04:00:00.000Z',
+    });
+    // Fall-back day is 25 hours long.
+    expect(dayRangeToUtc('2026-11-01', '2026-11-01', 'America/New_York')).toEqual({
+      start: '2026-11-01T04:00:00.000Z',
+      endExclusive: '2026-11-02T05:00:00.000Z',
+    });
+    // Non-DST zone stays at a constant offset.
+    expect(localMidnightToUtc('2026-06-01', 'Asia/Tashkent').toISOString()).toBe(
+      '2026-05-31T19:00:00.000Z',
+    );
   });
 });
 

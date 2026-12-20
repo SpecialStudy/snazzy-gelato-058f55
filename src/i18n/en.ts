@@ -619,6 +619,12 @@ const en = {
     reject: 'Reject',
     approveConfirm: 'Approve this adjustment proposal?',
     rejectConfirm: 'Reject this adjustment proposal?',
+    approveTitle: 'Approve adjustment',
+    rejectTitle: 'Reject adjustment',
+    decisionHint:
+      'The decision reason is written to the audit log. You cannot approve or reject a record you created or that belongs to you.',
+    decisionReason: 'Decision reason',
+    decisionReasonPlaceholder: 'Explain the decision (at least 3 characters)…',
     deleteRuleConfirm: 'Delete this rule? Existing records keep their amount.',
     ruleCreated: 'Rule created',
     ruleUpdated: 'Rule updated',

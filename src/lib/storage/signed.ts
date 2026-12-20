@@ -70,6 +70,35 @@ export async function uploadObject(
   if (error) throw error;
 }
 
+/**
+ * Record a significant storage upload/deletion in the audit log. The RPC
+ * re-validates bucket, path shape, ownership and role server-side. Logging is
+ * best-effort so a transient audit failure never strands a completed action;
+ * failures are surfaced in server logs for alerting.
+ */
+export async function logStorageEvent(
+  supabase: SupabaseClient,
+  bucket: string,
+  path: string,
+  action: 'storage.uploaded' | 'storage.deleted',
+): Promise<void> {
+  try {
+    const { error } = await supabase.rpc('log_storage_event', {
+      p_bucket: bucket,
+      p_path: path,
+      p_action: action,
+    });
+    if (error) {
+      console.error('[androdex:storage-audit] failed:', error.message);
+    }
+  } catch (error) {
+    console.error(
+      '[androdex:storage-audit] failed:',
+      error instanceof Error ? error.message : 'unknown error',
+    );
+  }
+}
+
 export async function removeObject(
   supabase: SupabaseClient,
   bucket: string,

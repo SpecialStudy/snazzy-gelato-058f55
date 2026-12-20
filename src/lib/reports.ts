@@ -4,13 +4,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TranslationKey, Translator } from '@/i18n';
 import {
   OPEN_TASK_STATUSES,
-  addDaysToDate,
+  dateInTimeZone,
+  dayRangeToUtc,
   isEarlyLeave,
   isLateCheckIn,
   isTaskOverdue,
+  normalizeTimeZone,
 } from '@/lib/domain';
 import {
-  DEFAULT_TIMEZONE,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -150,6 +151,53 @@ function fmtDay(value: string, locale: Locale): string {
   return formatDate(value, locale);
 }
 
+/** Normalized IANA timezone for a store, never a hardcoded business zone. */
+function storeTimeZone(store?: { timezone?: string | null } | null): string {
+  return normalizeTimeZone(store?.timezone);
+}
+
+/** Calendar date of a timestamp in the row's own store timezone. */
+function dateInStoreRange(
+  store: { timezone?: string | null } | undefined,
+  timestamp: string | null | undefined,
+  from: string,
+  to: string,
+): boolean {
+  if (!store || !timestamp) return false;
+  const day = dateInTimeZone(storeTimeZone(store), new Date(timestamp));
+  return day >= from && day <= to;
+}
+
+/**
+ * Earliest UTC start / latest UTC end-exclusive covering [from, to] interpreted
+ * as local calendar dates in every store timezone that may be queried.
+ */
+function reportUtcBounds(
+  stores: StoreLite[],
+  from: string,
+  to: string,
+): { start: string; endExclusive: string } {
+  if (stores.length === 0) {
+    const range = dayRangeToUtc(from, to, 'UTC');
+    return { start: range.start, endExclusive: range.endExclusive };
+  }
+  let start = Number.POSITIVE_INFINITY;
+  let endExclusive = Number.NEGATIVE_INFINITY;
+  for (const store of stores) {
+    const range = dayRangeToUtc(from, to, storeTimeZone(store));
+    start = Math.min(start, Date.parse(range.start));
+    endExclusive = Math.max(endExclusive, Date.parse(range.endExclusive));
+  }
+  return {
+    start: new Date(start).toISOString(),
+    endExclusive: new Date(endExclusive).toISOString(),
+  };
+}
+
+function scopedStores(ctx: ReportContext): StoreLite[] {
+  return ctx.storeId ? ctx.stores.filter((store) => store.id === ctx.storeId) : ctx.stores;
+}
+
 function logError(label: string, error: { message: string } | null) {
   if (error) console.error(`[androdex:reports] ${label}:`, error.message);
 }
@@ -209,7 +257,7 @@ async function loadContext(input: BuildReportInput): Promise<ReportContext> {
   const stores = ((storesRes.data ?? []) as StoreLite[]).map((store) => ({
     id: store.id,
     name: store.name,
-    timezone: store.timezone || DEFAULT_TIMEZONE,
+    timezone: storeTimeZone(store),
     work_start_time: store.work_start_time || '09:00:00',
     work_end_time: store.work_end_time || '18:00:00',
   }));
@@ -224,10 +272,11 @@ async function loadContext(input: BuildReportInput): Promise<ReportContext> {
   const now = new Date();
   const rangeLabel = `${fmtDay(from, locale)} – ${fmtDay(to, locale)}`;
   const storeName = storeId ? (storeById.get(storeId)?.name ?? null) : null;
+  const reportTz = storeId ? storeTimeZone(storeById.get(storeId)) : 'UTC';
   const subtitle = [
     `${t('reports.period')}: ${rangeLabel}`,
     storeName ? `${t('common.store')}: ${storeName}` : t('reports.allStores'),
-    `${t('reports.generatedAt')}: ${formatDateTime(now, locale)}`,
+    `${t('reports.generatedAt')}: ${formatDateTime(now, locale, reportTz)}`,
   ].join(' · ');
 
   return {
@@ -302,25 +351,25 @@ function bump<T>(map: Map<string, T>, key: string, create: () => T): T {
 
 async function loadPerformanceRows(ctx: ReportContext, supabase: SupabaseClient): Promise<PerformanceRow[]> {
   const { from, to, storeId, graceMinutes } = ctx;
-  const fromIso = `${from}T00:00:00.000Z`;
-  const toIsoExclusive = `${addDaysToDate(to, 1)}T00:00:00.000Z`;
+  const stores = scopedStores(ctx);
+  const bounds = reportUtcBounds(stores, from, to);
 
   let completedQuery = supabase
     .from('tasks')
-    .select('assigned_to, store_id')
+    .select('assigned_to, store_id, completed_at')
     .eq('status', 'approved')
-    .gte('completed_at', fromIso)
-    .lt('completed_at', toIsoExclusive);
+    .gte('completed_at', bounds.start)
+    .lt('completed_at', bounds.endExclusive);
   let deadlineQuery = supabase
     .from('tasks')
     .select('assigned_to, store_id, status, deadline')
-    .gte('deadline', fromIso)
-    .lt('deadline', toIsoExclusive);
+    .gte('deadline', bounds.start)
+    .lt('deadline', bounds.endExclusive);
   const submittedQuery = supabase
     .from('task_submissions')
-    .select('employee_id')
-    .gte('submitted_at', fromIso)
-    .lt('submitted_at', toIsoExclusive);
+    .select('employee_id, task_id, submitted_at')
+    .gte('submitted_at', bounds.start)
+    .lt('submitted_at', bounds.endExclusive);
   let attendanceQuery = supabase
     .from('attendance')
     .select('employee_id, store_id, work_date, check_in_time')
@@ -330,29 +379,44 @@ async function loadPerformanceRows(ctx: ReportContext, supabase: SupabaseClient)
     .from('store_memberships')
     .select('user_id, store_id')
     .eq('membership_role', 'employee');
+  let taskStoreQuery = supabase.from('tasks').select('id, store_id');
 
   if (storeId) {
     completedQuery = completedQuery.eq('store_id', storeId);
     deadlineQuery = deadlineQuery.eq('store_id', storeId);
     attendanceQuery = attendanceQuery.eq('store_id', storeId);
     membershipsQuery = membershipsQuery.eq('store_id', storeId);
+    taskStoreQuery = taskStoreQuery.eq('store_id', storeId);
   }
 
-  const [completedRes, deadlineRes, submittedRes, attendanceRes, membershipsRes] = await Promise.all([
-    completedQuery,
-    deadlineQuery,
-    submittedQuery,
-    attendanceQuery,
-    membershipsQuery,
-  ]);
+  const [completedRes, deadlineRes, submittedRes, attendanceRes, membershipsRes, taskStoreRes] =
+    await Promise.all([
+      completedQuery,
+      deadlineQuery,
+      submittedQuery,
+      attendanceQuery,
+      membershipsQuery,
+      taskStoreQuery,
+    ]);
   logError('performance.completed', completedRes.error);
   logError('performance.deadlines', deadlineRes.error);
   logError('performance.submissions', submittedRes.error);
   logError('performance.attendance', attendanceRes.error);
   logError('performance.memberships', membershipsRes.error);
+  logError('performance.taskStores', taskStoreRes.error);
+
+  const taskStoreId = new Map<string, string>();
+  for (const row of (taskStoreRes.data ?? []) as Array<{ id: string; store_id: string }>) {
+    taskStoreId.set(row.id, row.store_id);
+  }
+  const scopedStoreIds = new Set(stores.map((store) => store.id));
 
   const completedByKey = new Map<string, number>();
-  for (const row of (completedRes.data ?? []) as Array<Pick<Task, 'assigned_to' | 'store_id'>>) {
+  for (const row of (completedRes.data ?? []) as Array<
+    Pick<Task, 'assigned_to' | 'store_id' | 'completed_at'>
+  >) {
+    const store = ctx.storeById.get(row.store_id);
+    if (!dateInStoreRange(store, row.completed_at, from, to)) continue;
     const key = `${row.assigned_to}:${row.store_id}`;
     completedByKey.set(key, (completedByKey.get(key) ?? 0) + 1);
   }
@@ -362,6 +426,8 @@ async function loadPerformanceRows(ctx: ReportContext, supabase: SupabaseClient)
   for (const row of (deadlineRes.data ?? []) as Array<
     Pick<Task, 'assigned_to' | 'store_id' | 'status' | 'deadline'>
   >) {
+    const store = ctx.storeById.get(row.store_id);
+    if (!dateInStoreRange(store, row.deadline, from, to)) continue;
     const overdue =
       row.status === 'overdue' ||
       (OPEN_TASK_STATUSES.includes(row.status) && new Date(row.deadline).getTime() < nowMs);
@@ -370,9 +436,18 @@ async function loadPerformanceRows(ctx: ReportContext, supabase: SupabaseClient)
     overdueByKey.set(key, (overdueByKey.get(key) ?? 0) + 1);
   }
 
-  const submittedByEmployee = new Map<string, number>();
-  for (const row of (submittedRes.data ?? []) as Array<{ employee_id: string }>) {
-    submittedByEmployee.set(row.employee_id, (submittedByEmployee.get(row.employee_id) ?? 0) + 1);
+  const submittedByKey = new Map<string, number>();
+  for (const row of (submittedRes.data ?? []) as Array<{
+    employee_id: string;
+    task_id: string;
+    submitted_at: string;
+  }>) {
+    const storeIdForTask = taskStoreId.get(row.task_id);
+    if (!storeIdForTask || !scopedStoreIds.has(storeIdForTask)) continue;
+    const store = ctx.storeById.get(storeIdForTask);
+    if (!dateInStoreRange(store, row.submitted_at, from, to)) continue;
+    const key = `${row.employee_id}:${storeIdForTask}`;
+    submittedByKey.set(key, (submittedByKey.get(key) ?? 0) + 1);
   }
 
   const attendanceByKey = new Map<string, { days: number; late: number }>();
@@ -402,7 +477,7 @@ async function loadPerformanceRows(ctx: ReportContext, supabase: SupabaseClient)
 
     const completed = completedByKey.get(pairKey) ?? 0;
     const overdue = overdueByKey.get(pairKey) ?? 0;
-    const submitted = submittedByEmployee.get(membership.user_id) ?? 0;
+    const submitted = submittedByKey.get(pairKey) ?? 0;
     const attendance = attendanceByKey.get(pairKey) ?? { days: 0, late: 0 };
     if (completed + overdue + submitted + attendance.days === 0) continue;
 
@@ -610,7 +685,7 @@ async function buildAttendance(ctx: ReportContext, supabase: SupabaseClient): Pr
 
   const body = records.map((record) => {
     const store = ctx.storeById.get(record.store_id);
-    const tz = store?.timezone ?? DEFAULT_TIMEZONE;
+    const tz = storeTimeZone(store);
     const late = store
       ? isLateCheckIn(record.check_in_time, store.work_start_time, ctx.graceMinutes, tz)
       : false;
@@ -671,8 +746,9 @@ async function buildTaskCompletion(
   supabase: SupabaseClient,
 ): Promise<ReportModel> {
   const { t, locale, from, to, storeId } = ctx;
-  const fromIso = `${from}T00:00:00.000Z`;
-  const toIsoExclusive = `${addDaysToDate(to, 1)}T00:00:00.000Z`;
+  const bounds = reportUtcBounds(scopedStores(ctx), from, to);
+  const fromIso = bounds.start;
+  const toIsoExclusive = bounds.endExclusive;
 
   let createdQuery = supabase
     .from('tasks')
@@ -707,7 +783,15 @@ async function buildTaskCompletion(
   const byId = new Map<string, Task>();
   for (const list of [createdRes.data, deadlineRes.data, completedRes.data]) {
     for (const task of (list ?? []) as Task[]) {
-      byId.set(task.id, task);
+      // The broad query window covers multiple timezones; keep only rows whose
+      // own store-local calendar date falls inside the requested range.
+      const store = ctx.storeById.get(task.store_id);
+      if (!store) continue;
+      const inRange =
+        dateInStoreRange(store, task.created_at, from, to) ||
+        dateInStoreRange(store, task.deadline, from, to) ||
+        (task.status === 'approved' && dateInStoreRange(store, task.completed_at, from, to));
+      if (inRange) byId.set(task.id, task);
     }
   }
   const tasks = [...byId.values()].sort(
@@ -729,7 +813,7 @@ async function buildTaskCompletion(
   let overdueCount = 0;
   const body = tasks.map((task) => {
     const store = ctx.storeById.get(task.store_id);
-    const tz = store?.timezone ?? DEFAULT_TIMEZONE;
+    const tz = storeTimeZone(store);
     const derivedStatus: TaskStatus = isTaskOverdue(task) ? 'overdue' : task.status;
     if (task.status === 'approved') approvedCount += 1;
     if (derivedStatus === 'overdue') overdueCount += 1;
@@ -765,14 +849,13 @@ async function buildBonusPenalty(
   supabase: SupabaseClient,
 ): Promise<ReportModel> {
   const { t, locale, from, to, storeId } = ctx;
-  const fromIso = `${from}T00:00:00.000Z`;
-  const toIsoExclusive = `${addDaysToDate(to, 1)}T00:00:00.000Z`;
+  const bounds = reportUtcBounds(scopedStores(ctx), from, to);
 
   let recordsQuery = supabase
     .from('bonus_penalty_records')
     .select('*')
-    .gte('created_at', fromIso)
-    .lt('created_at', toIsoExclusive)
+    .gte('created_at', bounds.start)
+    .lt('created_at', bounds.endExclusive)
     .order('created_at', { ascending: false });
   if (storeId) recordsQuery = recordsQuery.eq('store_id', storeId);
   const [recordsRes, rulesRes] = await Promise.all([
@@ -782,7 +865,10 @@ async function buildBonusPenalty(
   logError('bonus.records', recordsRes.error);
   logError('bonus.rules', rulesRes.error);
 
-  const records = (recordsRes.data ?? []) as BonusPenaltyRecord[];
+  // Re-filter in each record's own store timezone after the broad UTC window.
+  const records = ((recordsRes.data ?? []) as BonusPenaltyRecord[]).filter((record) =>
+    dateInStoreRange(ctx.storeById.get(record.store_id), record.created_at, from, to),
+  );
   const ruleById = new Map(
     ((rulesRes.data ?? []) as Array<Pick<BonusPenaltyRule, 'id' | 'name' | 'rule_type'>>).map(
       (rule) => [rule.id, rule],
@@ -812,7 +898,7 @@ async function buildBonusPenalty(
       if (rule?.rule_type === 'penalty') penaltyTotal += amount;
     }
     return [
-      formatDateTime(record.created_at, locale, DEFAULT_TIMEZONE),
+      formatDateTime(record.created_at, locale, storeTimeZone(ctx.storeById.get(record.store_id))),
       ctx.profileById.get(record.employee_id)?.full_name ?? '—',
       ctx.storeById.get(record.store_id)?.name ?? '—',
       rule ? t(`bonuses.${rule.rule_type}`) : t('reports.columns.manual'),

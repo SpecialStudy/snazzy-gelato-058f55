@@ -2,16 +2,16 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { requireActionAuth } from '@/lib/auth/action-guards';
+import { requireActionAdmin, requireActionAuth } from '@/lib/auth/action-guards';
 import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
-import { checkInSchema, checkOutSchema } from '@/lib/validation';
+import { checkInSchema, checkOutSchema, overrideCheckOutSchema } from '@/lib/validation';
 import {
   ATTENDANCE_PHOTOS_BUCKET,
   attendancePhotoPath,
   validateSelfieFile,
   type ValidatedFile,
 } from '@/lib/storage/paths';
-import { callRpc, removeObject, uploadObject } from '@/lib/storage/signed';
+import { callRpc, logStorageEvent, removeObject, uploadObject } from '@/lib/storage/signed';
 import type { Attendance } from '@/lib/types';
 
 function nullableNumber(value: FormDataEntryValue | null): number | null | undefined {
@@ -66,6 +66,10 @@ export async function checkInAction(
       p_notes: data.notes,
     });
 
+    if (uploadedPath) {
+      await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.uploaded');
+    }
+
     revalidatePath('/attendance');
     revalidatePath('/dashboard');
     return ok({ id: String(row.id) });
@@ -73,6 +77,7 @@ export async function checkInAction(
     if (uploadedPath) {
       try {
         const supabase = await createClient();
+        await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.deleted');
         await removeObject(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath);
       } catch {
         // best-effort cleanup
@@ -120,6 +125,10 @@ export async function checkOutAction(formData: FormData): Promise<ActionResult<u
       p_photo_path: uploadedPath,
     });
 
+    if (uploadedPath) {
+      await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.uploaded');
+    }
+
     revalidatePath('/attendance');
     revalidatePath('/dashboard');
     return ok(undefined);
@@ -127,11 +136,62 @@ export async function checkOutAction(formData: FormData): Promise<ActionResult<u
     if (uploadedPath) {
       try {
         const supabase = await createClient();
+        await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.deleted');
         await removeObject(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath);
       } catch {
         // best-effort cleanup
       }
     }
+    return toFailure(error);
+  }
+}
+
+/**
+ * Explicit, audited administrator exception for closing an attendance shift
+ * when the employee cannot complete a geofenced self check-out (e.g. device
+ * lost, GPS unavailable on site, emergency evacuation). Only super admins and
+ * the store's admin may call this, never for their own attendance, always with
+ * a documented reason; the RPC writes an immutable audit log entry.
+ */
+export async function overrideCheckOutAction(input: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const parsed = overrideCheckOutSchema.safeParse(input);
+    if (!parsed.success) return fromZodError(parsed.error);
+
+    const ctx = await requireActionAdmin();
+    if (ctx.role !== 'super_admin' && ctx.managedStoreIds.length === 0) {
+      return failure('forbidden');
+    }
+
+    const supabase = await createClient();
+    const { data: record, error } = await supabase
+      .from('attendance')
+      .select('id, employee_id, store_id, check_out_time')
+      .eq('id', parsed.data.attendanceId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!record) return failure('notFound', 'Attendance record not found');
+    if (record.employee_id === ctx.userId) {
+      return failure('forbidden', 'You cannot override your own attendance');
+    }
+    if (ctx.role !== 'super_admin' && !ctx.managedStoreIds.includes(record.store_id as string)) {
+      return failure('forbiddenStore');
+    }
+    if (record.check_out_time) {
+      return failure('invalidState', 'Attendance is already checked out');
+    }
+
+    await callRpc<Attendance>(supabase, 'override_check_out', {
+      p_attendance_id: parsed.data.attendanceId,
+      p_reason: parsed.data.reason,
+      p_lat: parsed.data.latitude,
+      p_lng: parsed.data.longitude,
+    });
+
+    revalidatePath('/attendance');
+    revalidatePath('/dashboard');
+    return ok(undefined);
+  } catch (error) {
     return toFailure(error);
   }
 }

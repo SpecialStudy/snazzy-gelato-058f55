@@ -43,7 +43,7 @@ function emptyValues(): StoreFormValues {
     name: '',
     address: '',
     phone: '',
-    timezone: 'Asia/Tashkent',
+    timezone: 'UTC',
     latitude: null,
     longitude: null,
     geofenceRadius: 150,

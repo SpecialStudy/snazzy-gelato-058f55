@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
 import { createClient } from '@/lib/supabase/server';
 import { createSignedUrlMap } from '@/lib/storage/signed';
+import { normalizeTimeZone } from '@/lib/domain';
 import { TASK_EVIDENCE_BUCKET } from '@/lib/storage/paths';
 import { ApprovalsView, type ApprovalItem } from '@/components/approvals/approvals-view';
 import type { Profile, Store, Task, TaskAttachment, TaskSubmission } from '@/lib/types';
@@ -77,7 +78,7 @@ export default async function ApprovalsPage() {
         taskId: task.id,
         taskTitle: task.title,
         storeName: store?.name ?? '—',
-        timezone: store?.timezone ?? 'Asia/Tashkent',
+        timezone: normalizeTimeZone(store?.timezone),
         employeeName: nameById.get(submission.employee_id) ?? '—',
         submittedAt: submission.submitted_at,
         comment: submission.comment,

@@ -40,6 +40,7 @@ import {
 } from '@/actions/bonuses';
 import {
   adjustmentProposalSchema,
+  adjustmentReviewSchema,
   ruleSchema,
 } from '@/lib/validation';
 import { computeAdjustmentAmount } from '@/lib/domain';
@@ -133,6 +134,10 @@ export function BonusesView({
     rule: null,
   });
   const [proposeOpen, setProposeOpen] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<{
+    record: BonusRecordItem;
+    decision: 'approve' | 'reject';
+  } | null>(null);
 
   const canMutate = canManage && moduleEnabled;
   const canEditRules = canMutate;
@@ -472,36 +477,26 @@ export function BonusesView({
                           <td className="px-4 py-3">
                             {record.status === 'proposed' ? (
                               <div className="flex justify-end gap-2">
-                                <ActionButton
+                                <Button
                                   size="sm"
                                   variant="success"
-                                  action={() =>
-                                    reviewAdjustmentAction({ recordId: record.id, decision: 'approve' })
+                                  onClick={() =>
+                                    setReviewTarget({ record, decision: 'approve' })
                                   }
-                                  confirmTitle={t('bonuses.approveConfirm')}
-                                  confirmMessage={`${record.employeeName} · ${formatCurrency(record.amount, locale)}`}
-                                  confirmLabel={t('bonuses.approve')}
-                                  confirmVariant="success"
-                                  successMessage={t('bonuses.recordApproved')}
                                 >
                                   <Check className="size-3.5" aria-hidden />
                                   {t('bonuses.approve')}
-                                </ActionButton>
-                                <ActionButton
+                                </Button>
+                                <Button
                                   size="sm"
                                   variant="outline"
-                                  action={() =>
-                                    reviewAdjustmentAction({ recordId: record.id, decision: 'reject' })
+                                  onClick={() =>
+                                    setReviewTarget({ record, decision: 'reject' })
                                   }
-                                  confirmTitle={t('bonuses.rejectConfirm')}
-                                  confirmMessage={`${record.employeeName} · ${formatCurrency(record.amount, locale)}`}
-                                  confirmLabel={t('bonuses.reject')}
-                                  confirmVariant="danger"
-                                  successMessage={t('bonuses.recordRejected')}
                                 >
                                   <X className="size-3.5" aria-hidden />
                                   {t('bonuses.reject')}
-                                </ActionButton>
+                                </Button>
                               </div>
                             ) : (
                               <span className="block text-right text-xs text-muted">
@@ -542,7 +537,116 @@ export function BonusesView({
           onClose={() => setProposeOpen(false)}
         />
       )}
+
+      {reviewTarget && (
+        <ReviewAdjustmentModal
+          record={reviewTarget.record}
+          decision={reviewTarget.decision}
+          locale={locale}
+          onClose={() => setReviewTarget(null)}
+        />
+      )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Review adjustment modal — requires a documented decision reason
+// ---------------------------------------------------------------------------
+function ReviewAdjustmentModal({
+  record,
+  decision,
+  locale,
+  onClose,
+}: {
+  record: BonusRecordItem;
+  decision: 'approve' | 'reject';
+  locale: Locale;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const router = useRouter();
+  const [reason, setReason] = useState('');
+  const [banner, setBanner] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const submit = () => {
+    setBanner(null);
+    setFieldError(null);
+    const parsed = adjustmentReviewSchema.safeParse({
+      recordId: record.id,
+      decision,
+      reason,
+    });
+    if (!parsed.success) {
+      const flat = zodIssuesToFieldErrors(parsed.error);
+      setFieldError(flat.reason?.[0] ?? t('errors.invalidInput'));
+      setBanner(t('errors.invalidInput'));
+      return;
+    }
+    startTransition(async () => {
+      const result = await reviewAdjustmentAction(parsed.data);
+      if (!result.ok) {
+        setBanner(resolveActionError(t, result));
+        return;
+      }
+      toast.push(
+        t(decision === 'approve' ? 'bonuses.recordApproved' : 'bonuses.recordRejected'),
+        'success',
+      );
+      router.refresh();
+      onClose();
+    });
+  };
+
+  return (
+    <Modal
+      open
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+      title={t(decision === 'approve' ? 'bonuses.approveTitle' : 'bonuses.rejectTitle')}
+      description={`${record.employeeName} · ${formatCurrency(record.amount, locale)}`}
+      size="sm"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={pending}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant={decision === 'approve' ? 'success' : 'danger'}
+            onClick={submit}
+            loading={pending}
+            disabled={pending}
+          >
+            {t(decision === 'approve' ? 'bonuses.approve' : 'bonuses.reject')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {banner && <FormBanner variant="error">{banner}</FormBanner>}
+        <FormBanner variant="info">{t('bonuses.decisionHint')}</FormBanner>
+        <Field
+          label={t('bonuses.decisionReason')}
+          htmlFor="adj-decision-reason"
+          error={fieldError ?? undefined}
+          required
+        >
+          <Textarea
+            id="adj-decision-reason"
+            rows={3}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder={t('bonuses.decisionReasonPlaceholder')}
+            disabled={pending}
+            aria-invalid={Boolean(fieldError)}
+          />
+        </Field>
+      </div>
+    </Modal>
   );
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireAuth } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
 import { createClient } from '@/lib/supabase/server';
-import { dateInTimeZone } from '@/lib/domain';
+import { dateInTimeZone, normalizeTimeZone } from '@/lib/domain';
 import { ATTENDANCE_PHOTOS_BUCKET } from '@/lib/storage/paths';
 import { createSignedUrlMap } from '@/lib/storage/signed';
 import {
@@ -66,7 +66,7 @@ export default async function AttendancePage() {
   const latest = (latestRes.data ?? null) as Attendance | null;
   const latestStore = latest ? storeById.get(latest.store_id) : null;
   const latestToday = latest
-    ? dateInTimeZone(latestStore?.timezone ?? 'Asia/Tashkent', new Date())
+    ? dateInTimeZone(normalizeTimeZone(latestStore?.timezone), new Date())
     : null;
   const todayRow = latest && latest.work_date === latestToday ? latest : null;
 
@@ -102,7 +102,7 @@ export default async function AttendancePage() {
           storeById.get(todayRow.store_id)?.name ??
           historyRows.find((row) => row.store_id === todayRow.store_id)?.store_name ??
           '—',
-        timezone: storeById.get(todayRow.store_id)?.timezone ?? 'Asia/Tashkent',
+        timezone: normalizeTimeZone(storeById.get(todayRow.store_id)?.timezone),
         checkInTime: todayRow.check_in_time,
         checkOutTime: todayRow.check_out_time,
         checkInPhotoUrl: todayRow.check_in_photo_path
@@ -120,7 +120,7 @@ export default async function AttendancePage() {
     storeId: row.store_id,
     storeName: row.store_name ?? storeById.get(row.store_id)?.name ?? '—',
     employeeName: row.employee_name ?? '—',
-    timezone: row.timezone ?? 'Asia/Tashkent',
+    timezone: normalizeTimeZone(row.timezone),
     checkInTime: row.check_in_time,
     checkOutTime: row.check_out_time,
     workedMinutes:

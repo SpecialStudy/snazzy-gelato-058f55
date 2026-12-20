@@ -21,7 +21,7 @@ export default async function PlansPage() {
 
   const [plansRes, storesRes, membershipsRes, profilesRes] = await Promise.all([
     supabase.from('plans').select('*').order('created_at', { ascending: false }),
-    supabase.from('stores').select('id, name, is_active').order('name'),
+    supabase.from('stores').select('id, name, is_active, timezone').order('name'),
     canManage
       ? supabase
           .from('store_memberships')
@@ -42,7 +42,9 @@ export default async function PlansPage() {
     if (res.error) console.error(`[androdex:plans] ${label}:`, res.error.message);
   }
 
-  const allStores = (storesRes.data ?? []) as Array<Pick<Store, 'id' | 'name' | 'is_active'>>;
+  const allStores = (storesRes.data ?? []) as Array<
+    Pick<Store, 'id' | 'name' | 'is_active' | 'timezone'>
+  >;
   const storeNameById = new Map(allStores.map((store) => [store.id, store.name]));
 
   const profiles = (profilesRes.data ?? []) as Array<Pick<Profile, 'id' | 'full_name'>>;
@@ -50,7 +52,12 @@ export default async function PlansPage() {
 
   const manageableStores: PlanStoreOption[] = allStores
     .filter((store) => ctx.role === 'super_admin' || ctx.managedStoreIds.includes(store.id))
-    .map((store) => ({ id: store.id, name: store.name, isActive: store.is_active }));
+    .map((store) => ({
+      id: store.id,
+      name: store.name,
+      isActive: store.is_active,
+      timezone: store.timezone,
+    }));
   const manageableIds = new Set(manageableStores.map((store) => store.id));
 
   const employeesByStore: Record<string, PlanEmployeeOption[]> = {};

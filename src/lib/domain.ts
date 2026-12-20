@@ -142,20 +142,31 @@ export const PERIOD_TYPES: PeriodType[] = [
   'custom',
 ];
 
-/** Returns inclusive [start, end] YYYY-MM-DD strings (UTC calendar dates). */
-export function periodRange(period: PeriodType, reference = new Date()): { from: string; to: string } {
-  const y = reference.getUTCFullYear();
-  const m = reference.getUTCMonth();
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
-  const today = fmt(reference);
+/**
+ * Returns inclusive [from, to] YYYY-MM-DD strings for the calendar period in
+ * the given IANA timezone. Calendar math is done on local date parts so month,
+ * quarter and year boundaries follow the store's configured timezone rather
+ * than UTC or a hardcoded platform timezone.
+ */
+export function periodRange(
+  period: PeriodType,
+  reference = new Date(),
+  timeZone = 'UTC',
+): { from: string; to: string } {
+  const today = dateInTimeZone(normalizeTimeZone(timeZone), reference);
+  const [yStr = '1970', mStr = '1', dStr = '1'] = today.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr) - 1;
+  const d = Number(dStr);
+  const fmt = (date: Date) => date.toISOString().slice(0, 10);
+  const weekday = new Date(Date.UTC(y, m, d)).getUTCDay(); // 0=Sun
 
   switch (period) {
     case 'daily':
       return { from: today, to: today };
     case 'weekly': {
-      const day = reference.getUTCDay(); // 0=Sun
-      const diffToMonday = (day + 6) % 7;
-      const start = new Date(Date.UTC(y, m, reference.getUTCDate() - diffToMonday));
+      const diffToMonday = (weekday + 6) % 7;
+      const start = new Date(Date.UTC(y, m, d - diffToMonday));
       const end = new Date(start.getTime() + 6 * 86400000);
       return { from: fmt(start), to: fmt(end) };
     }
@@ -238,15 +249,31 @@ export const TASK_DESCRIPTION_MAX = 5000;
 export const COMMENT_MAX = 4000;
 
 // ---------------------------------------------------------------------------
-// Time-zone helpers (all business dates use the store's timezone)
-// ---------------------------------------------------------------------------
-export const PLATFORM_TIMEZONE = 'Asia/Tashkent';
+// Time-zone helpers (all business dates use each store's configured timezone)
+
+/** True when the value is a valid IANA timezone supported by the runtime. */
+export function isValidTimeZone(timeZone: string | null | undefined): boolean {
+  const tz = (timeZone ?? '').trim();
+  if (!tz) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Valid IANA timezone, falling back to UTC for missing/invalid legacy values. */
+export function normalizeTimeZone(timeZone: string | null | undefined): string {
+  const tz = (timeZone ?? '').trim();
+  return tz && isValidTimeZone(tz) ? tz : 'UTC';
+}
 
 /** Calendar date (YYYY-MM-DD) of `date` in the given IANA timezone. */
 export function dateInTimeZone(timeZone: string, date: Date = new Date()): string {
   try {
     const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone,
+      timeZone: normalizeTimeZone(timeZone),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -265,11 +292,65 @@ export function addDaysToDate(dateStr: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function timeZoneOffsetMs(date: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: normalizeTimeZone(timeZone),
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(
+    get('year'),
+    get('month') - 1,
+    get('day'),
+    get('hour'),
+    get('minute'),
+    get('second'),
+  );
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/**
+ * Convert a local calendar date (00:00 in `timeZone`) to the exact UTC instant.
+ * Iterates the timezone offset so DST transitions resolve correctly.
+ */
+export function localMidnightToUtc(dateStr: string, timeZone: string): Date {
+  const [yStr = '1970', mStr = '1', dStr = '1'] = dateStr.split('-');
+  const targetWallClockUtc = Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr), 0, 0, 0);
+  let guess = targetWallClockUtc;
+  for (let i = 0; i < 4; i += 1) {
+    const offset = timeZoneOffsetMs(new Date(guess), timeZone);
+    const next = targetWallClockUtc - offset;
+    if (next === guess) break;
+    guess = next;
+  }
+  return new Date(guess);
+}
+
+/**
+ * Inclusive local calendar date range [from, to] in `timeZone` expressed as
+ * UTC ISO instants: [start, endExclusive). Handles 23h/25h DST days.
+ */
+export function dayRangeToUtc(
+  from: string,
+  to: string,
+  timeZone: string,
+): { start: string; endExclusive: string } {
+  const start = localMidnightToUtc(from, timeZone);
+  const endExclusive = localMidnightToUtc(addDaysToDate(to, 1), timeZone);
+  return { start: start.toISOString(), endExclusive: endExclusive.toISOString() };
+}
+
 /** Minutes since midnight for a timestamp in a timezone (e.g. 09:15 -> 555). */
 export function minutesInTimeZone(value: string | Date, timeZone: string): number {
   const d = typeof value === 'string' ? new Date(value) : value;
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
+    timeZone: normalizeTimeZone(timeZone),
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

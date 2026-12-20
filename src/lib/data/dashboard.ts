@@ -12,7 +12,6 @@ import type {
   TaskSubmission,
 } from '@/lib/types';
 import {
-  PLATFORM_TIMEZONE,
   TASK_STATUSES,
   addDaysToDate,
   dateInTimeZone,
@@ -20,6 +19,7 @@ import {
   isTaskOpen,
   isTaskOverdue,
   isValidDateString,
+  normalizeTimeZone,
   periodRange,
 } from '@/lib/domain';
 
@@ -79,13 +79,10 @@ export async function getDashboardData(
   toInput?: string,
 ): Promise<DashboardData> {
   const supabase = await createClient();
-  const tz = PLATFORM_TIMEZONE;
   const now = new Date();
-  const today = dateInTimeZone(tz, now);
-  const trendStart = addDaysToDate(today, -13);
 
   let type: PeriodType = periodType;
-  let range = periodRange(type === 'custom' ? 'monthly' : type, now);
+  let customRange: { from: string; to: string } | null = null;
   if (
     type === 'custom' &&
     fromInput &&
@@ -94,30 +91,22 @@ export async function getDashboardData(
     isValidDateString(toInput) &&
     fromInput <= toInput
   ) {
-    range = { from: fromInput, to: toInput };
+    customRange = { from: fromInput, to: toInput };
   } else if (type === 'custom') {
     type = 'monthly';
   }
+  const calendarType: PeriodType = type === 'custom' ? 'monthly' : type;
 
-  const attendanceStart = [trendStart, range.from, today].sort()[0];
-
-  const [storesRes, profilesRes, tasksRes, attendanceRes, submissionsRes, plansRes, settingsRes] =
-    await Promise.all([
-      supabase.from('stores').select('*'),
-      supabase.from('profiles').select('id, full_name, role, is_active'),
-      supabase.from('tasks').select('*'),
-      supabase.from('attendance').select('*').gte('work_date', attendanceStart),
-      supabase.from('task_submissions').select('*').eq('status', 'pending'),
-      supabase.from('plans').select('id').lte('start_date', today).gte('end_date', today),
-      supabase.from('system_settings').select('late_grace_minutes').eq('id', true).maybeSingle(),
-    ]);
+  const [storesRes, profilesRes, plansRes, settingsRes] = await Promise.all([
+    supabase.from('stores').select('*'),
+    supabase.from('profiles').select('id, full_name, role, is_active'),
+    supabase.from('plans').select('id, store_id, start_date, end_date'),
+    supabase.from('system_settings').select('late_grace_minutes').eq('id', true).maybeSingle(),
+  ]);
 
   for (const [label, res] of [
     ['stores', storesRes],
     ['profiles', profilesRes],
-    ['tasks', tasksRes],
-    ['attendance', attendanceRes],
-    ['submissions', submissionsRes],
     ['plans', plansRes],
   ] as const) {
     logIfError(label, res.error);
@@ -125,12 +114,61 @@ export async function getDashboardData(
 
   const stores = (storesRes.data ?? []) as Store[];
   const profiles = (profilesRes.data ?? []) as Array<Pick<Profile, 'id' | 'full_name' | 'role' | 'is_active'>>;
+  const plans = (plansRes.data ?? []) as Array<{
+    id: string;
+    store_id: string;
+    start_date: string;
+    end_date: string;
+  }>;
+  const storeById = new Map(stores.map((s) => [s.id, s]));
+  const profileById = new Map(profiles.map((p) => [p.id, p]));
+
+  // Every time-based KPI uses the configured IANA timezone of the row's own
+  // store (never a global/platform timezone). The dashboard's date axis and
+  // custom-range display anchor to the caller's first accessible store.
+  const timezoneOf = (storeId: string): string =>
+    normalizeTimeZone(storeById.get(storeId)?.timezone);
+  const todayForStore = (storeId: string): string => dateInTimeZone(timezoneOf(storeId), now);
+  const rangeCache = new Map<string, { from: string; to: string }>();
+  const rangeForStore = (storeId: string): { from: string; to: string } => {
+    const cached = rangeCache.get(storeId);
+    if (cached) return cached;
+    const range = customRange ?? periodRange(calendarType, now, timezoneOf(storeId));
+    rangeCache.set(storeId, range);
+    return range;
+  };
+
+  const primaryStoreId =
+    ctx.accessibleStoreIds.find((id) => storeById.has(id)) ?? stores[0]?.id ?? null;
+  const primaryTz = primaryStoreId ? timezoneOf(primaryStoreId) : 'UTC';
+  const primaryRange = customRange ?? periodRange(calendarType, now, primaryTz);
+  const today = dateInTimeZone(primaryTz, now);
+  const trendStart = addDaysToDate(today, -13);
+
+  let attendanceStart = trendStart;
+  for (const store of stores) {
+    const candidate = [trendStart, rangeForStore(store.id).from, today].sort()[0] ?? today;
+    if (candidate < attendanceStart) attendanceStart = candidate;
+  }
+
+  const [tasksRes, attendanceRes, submissionsRes] = await Promise.all([
+    supabase.from('tasks').select('*'),
+    supabase.from('attendance').select('*').gte('work_date', attendanceStart),
+    supabase.from('task_submissions').select('*').eq('status', 'pending'),
+  ]);
+  for (const [label, res] of [
+    ['tasks', tasksRes],
+    ['attendance', attendanceRes],
+    ['submissions', submissionsRes],
+  ] as const) {
+    logIfError(label, res.error);
+  }
+
   const tasks = (tasksRes.data ?? []) as Task[];
   const attendance = (attendanceRes.data ?? []) as Attendance[];
   const submissions = (submissionsRes.data ?? []) as TaskSubmission[];
-
-  const storeById = new Map(stores.map((s) => [s.id, s]));
-  const profileById = new Map(profiles.map((p) => [p.id, p]));
+  const dateForTimestamp = (storeId: string, value: string): string =>
+    dateInTimeZone(timezoneOf(storeId), new Date(value));
 
   // ---- Derived task status (display-overdue when open & past deadline) ----
   const nowMs = now.getTime();
@@ -146,16 +184,16 @@ export async function getDashboardData(
   const completedTasks = statusCounts.approved;
   const overdueTasks = statusCounts.overdue;
 
-  const completedInRange = tasks.filter(
-    (task) =>
-      task.status === 'approved' &&
-      task.completed_at &&
-      dateInTimeZone(tz, new Date(task.completed_at)) >= range.from &&
-      dateInTimeZone(tz, new Date(task.completed_at)) <= range.to,
-  ).length;
+  const completedInRange = tasks.filter((task) => {
+    if (task.status !== 'approved' || !task.completed_at) return false;
+    const range = rangeForStore(task.store_id);
+    const d = dateForTimestamp(task.store_id, task.completed_at);
+    return d >= range.from && d <= range.to;
+  }).length;
 
   const overdueInRange = tasks.filter((task) => {
-    const d = dateInTimeZone(tz, new Date(task.deadline));
+    const range = rangeForStore(task.store_id);
+    const d = dateForTimestamp(task.store_id, task.deadline);
     const status = derivedStatus.get(task.id)!;
     return status === 'overdue' && d >= range.from && d <= range.to;
   }).length;
@@ -165,25 +203,35 @@ export async function getDashboardData(
   // Punctuality grace comes from the global system setting (same rule the DB uses).
   const graceMinutes = (settingsRes.data as { late_grace_minutes?: number } | null)?.late_grace_minutes ?? 10;
   const attendanceLate = (row: Attendance) =>
-    isLateCheckIn(row.check_in_time, storeWorkStart(row.store_id), graceMinutes, tz);
+    isLateCheckIn(
+      row.check_in_time,
+      storeWorkStart(row.store_id),
+      graceMinutes,
+      timezoneOf(row.store_id),
+    );
+  const isTodayForStore = (row: Attendance) => row.work_date === todayForStore(row.store_id);
+  const isInStoreRange = (row: Attendance) => {
+    const range = rangeForStore(row.store_id);
+    return row.work_date >= range.from && row.work_date <= range.to;
+  };
 
   const myTodayRow =
-    attendance.find((row) => row.employee_id === ctx.userId && row.work_date === today) ?? null;
+    attendance.find((row) => row.employee_id === ctx.userId && isTodayForStore(row)) ?? null;
   const myStore = myTodayRow ? storeById.get(myTodayRow.store_id) : undefined;
   const todayShift = myTodayRow
     ? {
         checkInTime: myTodayRow.check_in_time,
         checkOutTime: myTodayRow.check_out_time,
         storeName: myStore?.name ?? '—',
-        timezone: myStore?.timezone ?? tz,
+        timezone: timezoneOf(myTodayRow.store_id),
       }
     : null;
 
-  const todayRows = attendance.filter((row) => row.work_date === today);
+  const todayRows = attendance.filter(isTodayForStore);
   const checkedInToday = todayRows.length;
   const lateToday = todayRows.filter(attendanceLate).length;
 
-  const rangeRows = attendance.filter((row) => row.work_date >= range.from && row.work_date <= range.to);
+  const rangeRows = attendance.filter(isInStoreRange);
   const lateDays = rangeRows.filter(attendanceLate).length;
   const attendanceRate =
     rangeRows.length > 0 ? Math.round(((rangeRows.length - lateDays) / rangeRows.length) * 100) : null;
@@ -199,12 +247,14 @@ export async function getDashboardData(
   }
   for (let i = 13; i >= 0; i -= 1) {
     const date = addDaysToDate(today, -i);
-    const assigned = tasks.filter((task) => dateInTimeZone(tz, new Date(task.created_at)) === date).length;
+    const assigned = tasks.filter(
+      (task) => dateForTimestamp(task.store_id, task.created_at) === date,
+    ).length;
     const completed = tasks.filter(
       (task) =>
         task.status === 'approved' &&
         task.completed_at &&
-        dateInTimeZone(tz, new Date(task.completed_at)) === date,
+        dateForTimestamp(task.store_id, task.completed_at) === date,
     ).length;
     taskTrend.push({ date, completed, assigned });
 
@@ -221,18 +271,16 @@ export async function getDashboardData(
       completedRange: 0,
       overdueRange: 0,
     };
+    const range = rangeForStore(task.store_id);
     if (task.status === 'approved') {
       entry.completed += 1;
-      if (
-        task.completed_at &&
-        dateInTimeZone(tz, new Date(task.completed_at)) >= range.from &&
-        dateInTimeZone(tz, new Date(task.completed_at)) <= range.to
-      ) {
-        entry.completedRange += 1;
+      if (task.completed_at) {
+        const d = dateForTimestamp(task.store_id, task.completed_at);
+        if (d >= range.from && d <= range.to) entry.completedRange += 1;
       }
     } else if (derivedStatus.get(task.id) === 'overdue') {
       entry.overdue += 1;
-      const d = dateInTimeZone(tz, new Date(task.deadline));
+      const d = dateForTimestamp(task.store_id, task.deadline);
       if (d >= range.from && d <= range.to) entry.overdueRange += 1;
     }
     perEmployee.set(task.assigned_to, entry);
@@ -315,8 +363,13 @@ export async function getDashboardData(
       };
     });
 
+  const activePlans = plans.filter((plan) => {
+    const day = todayForStore(plan.store_id);
+    return plan.start_date <= day && plan.end_date >= day;
+  }).length;
+
   return {
-    period: { type, from: range.from, to: range.to },
+    period: { type, from: primaryRange.from, to: primaryRange.to },
     today,
     counts: {
       stores: stores.length,
@@ -329,7 +382,7 @@ export async function getDashboardData(
       overdueTasks,
       checkedInToday,
       lateToday,
-      activePlans: plansRes.data?.length ?? 0,
+      activePlans,
     },
     periodStats: {
       completedInRange,
