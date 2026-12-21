@@ -230,7 +230,7 @@ Do **not** run the SQL suite against production.
 
 Build a signed release APK with `.github/workflows/android-apk.yml`:
 
-- **Latest APK (v1.0.0):** [androdex-1.0.0.apk](https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.0/androdex-1.0.0.apk) — release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
+- **Latest APK (v1.0.2):** [androdex-1.0.2.apk](https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.2/androdex-1.0.2.apk) — release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.2
 
 - **Manual build:** Actions → *Android APK* → *Run workflow* (`version_name`, `version_code`). APK is uploaded as artifact `androdex-apk-<version>`.
 - **Release build:** push a tag `v1.0.0` (or later). The workflow builds with that version name, attaches `androdex-<version>.apk` to a GitHub Release, and sets `versionCode` from the tag timestamp.
