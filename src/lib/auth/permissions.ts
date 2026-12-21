@@ -26,7 +26,11 @@ export function canManageUser(
   if (ctx.role === 'super_admin') return true;
   if (ctx.role !== 'store_admin') return false;
   if (target.role !== 'employee') return false;
-  return target.storeIds.some((storeId) => ctx.managedStoreIds.includes(storeId));
+  if (target.storeIds.length === 0) return false;
+  // Every store the employee belongs to must be managed by this admin;
+  // otherwise a store admin could deactivate/update a shared employee account
+  // and affect another store they do not administer.
+  return target.storeIds.every((storeId) => ctx.managedStoreIds.includes(storeId));
 }
 
 /** Roles an actor may assign when creating or editing a user. */

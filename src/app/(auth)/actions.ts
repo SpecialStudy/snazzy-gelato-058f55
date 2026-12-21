@@ -1,7 +1,7 @@
 'use server';
 
-import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
+import { getSiteUrl } from '@/lib/auth/site-url';
 import { loginSchema, forgotPasswordSchema, passwordSchema } from '@/lib/validation';
 import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
 import { sanitizeNextPath } from '@/lib/redirect';
@@ -48,14 +48,10 @@ export async function requestPasswordResetAction(input: unknown): Promise<Action
 
     const supabase = await createClient();
 
-    let base = process.env.NEXT_PUBLIC_SITE_URL;
-    if (!base) {
-      const h = await headers();
-      const origin = h.get('origin');
-      const host = h.get('x-forwarded-host') ?? h.get('host');
-      const proto = h.get('x-forwarded-proto') ?? 'http';
-      base = origin ?? (host ? `${proto}://${host}` : 'http://localhost:3000');
-    }
+    // Trusted configuration only: in production a missing/invalid
+    // NEXT_PUBLIC_SITE_URL fails closed instead of trusting Host /
+    // X-Forwarded-Host headers (which an attacker can spoof).
+    const base = getSiteUrl();
 
     // Always report success to avoid leaking whether the email exists.
     await supabase.auth.resetPasswordForEmail(parsed.data.email, {

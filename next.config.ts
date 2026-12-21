@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { buildCspReportOnly, CSP_HEADER_NAME } from './src/lib/security/csp';
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -8,6 +9,12 @@ const securityHeaders = [
   {
     key: 'Permissions-Policy',
     value: 'camera=(self), geolocation=(self), microphone=(), payment=()',
+  },
+  // Report-only first (see docs/security/csp.md). Promote to
+  // `Content-Security-Policy` only after the report stream is clean.
+  {
+    key: CSP_HEADER_NAME,
+    value: buildCspReportOnly({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL }),
   },
 ];
 

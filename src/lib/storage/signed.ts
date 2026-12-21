@@ -56,14 +56,21 @@ export async function createSingleSignedUrl(
   }
 }
 
-/** Upload bytes with the caller's session so storage RLS and path policy apply. */
+/**
+ * Upload validated bytes to a private bucket.
+ *
+ * Storage write policies are closed to client sessions (migration 0009), so
+ * this must be called with the server-only service client after the server
+ * action has verified authorization and file content. The caller's session
+ * client is never allowed to insert objects directly.
+ */
 export async function uploadObject(
-  supabase: SupabaseClient,
+  serverClient: SupabaseClient,
   bucket: string,
   path: string,
   file: { bytes: ArrayBuffer; type: string },
 ): Promise<void> {
-  const { error } = await supabase.storage.from(bucket).upload(path, file.bytes, {
+  const { error } = await serverClient.storage.from(bucket).upload(path, file.bytes, {
     contentType: file.type,
     upsert: false,
   });
@@ -71,44 +78,42 @@ export async function uploadObject(
 }
 
 /**
- * Record a significant storage upload/deletion in the audit log. The RPC
- * re-validates bucket, path shape, ownership and role server-side. Logging is
- * best-effort so a transient audit failure never strands a completed action;
- * failures are surfaced in server logs for alerting.
+ * Record a storage upload/deletion in the audit log. The database RPC
+ * re-validates the bucket, path shape, ownership, role and (for uploads) that
+ * the object actually exists; failures are thrown so callers never report a
+ * successful upload without its audit trail.
  */
 export async function logStorageEvent(
   supabase: SupabaseClient,
   bucket: string,
   path: string,
   action: 'storage.uploaded' | 'storage.deleted',
-): Promise<void> {
-  try {
-    const { error } = await supabase.rpc('log_storage_event', {
-      p_bucket: bucket,
-      p_path: path,
-      p_action: action,
-    });
-    if (error) {
-      console.error('[androdex:storage-audit] failed:', error.message);
-    }
-  } catch (error) {
-    console.error(
-      '[androdex:storage-audit] failed:',
-      error instanceof Error ? error.message : 'unknown error',
-    );
+): Promise<string> {
+  const { data, error } = await supabase.rpc('log_storage_event', {
+    p_bucket: bucket,
+    p_path: path,
+    p_action: action,
+  });
+  if (error) {
+    const mapped = mapDbError(error);
+    console.error(`[androdex:storage-audit] ${action} failed:`, error.message);
+    throw new AppError(mapped.code, mapped.message);
   }
+  if (typeof data !== 'string' || data.length === 0) {
+    console.error(`[androdex:storage-audit] ${action} returned no audit id`);
+    throw new AppError('generic', 'STORAGE_AUDIT_FAILED');
+  }
+  return data;
 }
 
+/** Remove an object using the server-only client. Throws on storage failure. */
 export async function removeObject(
-  supabase: SupabaseClient,
+  serverClient: SupabaseClient,
   bucket: string,
   path: string,
 ): Promise<void> {
-  try {
-    await supabase.storage.from(bucket).remove([path]);
-  } catch {
-    // Best-effort cleanup only.
-  }
+  const { error } = await serverClient.storage.from(bucket).remove([path]);
+  if (error) throw error;
 }
 
 /** Call a SECURITY DEFINER RPC and surface a mapped AppError on failure. */
@@ -123,7 +128,7 @@ export async function callRpc<T>(
     if (mapped.code === 'generic') {
       console.error(`[androdex:rpc] ${fn} failed:`, error.message);
     }
-    throw new AppError(mapped.code, error.message);
+    throw new AppError(mapped.code, mapped.message);
   }
   return data as T;
 }

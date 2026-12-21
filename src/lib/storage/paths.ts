@@ -10,12 +10,31 @@ import {
 } from '@/lib/domain';
 import { AppError } from '@/lib/errors';
 import { validateUploadData } from '@/lib/storage/file-validation';
+import {
+  ATTENDANCE_PHOTOS_BUCKET,
+  AVATARS_BUCKET,
+  SIGNED_URL_TTL_SECONDS,
+  TASK_EVIDENCE_BUCKET,
+  isAttendancePhotoPath,
+  isAvatarPath,
+  isOwnUploadPath,
+  isTaskEvidencePath,
+  isValidStoragePath,
+  type StorageBucket,
+} from '@/lib/storage/path-policy';
 
-export const TASK_EVIDENCE_BUCKET = 'task-evidence';
-export const ATTENDANCE_PHOTOS_BUCKET = 'attendance-photos';
-export const AVATARS_BUCKET = 'avatars';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export {
+  ATTENDANCE_PHOTOS_BUCKET,
+  AVATARS_BUCKET,
+  SIGNED_URL_TTL_SECONDS,
+  TASK_EVIDENCE_BUCKET,
+  isAttendancePhotoPath,
+  isAvatarPath,
+  isOwnUploadPath,
+  isTaskEvidencePath,
+  isValidStoragePath,
+};
+export type { StorageBucket };
 
 export interface ValidatedFile {
   name: string;
@@ -70,23 +89,14 @@ export function validateSelfieFile(file: unknown): Promise<ValidatedFile> {
 }
 
 // ---------------------------------------------------------------------------
-// Path builders — must stay in sync with the storage RLS policies
+// Path builders — must stay in sync with the storage RLS policies and the
+// database validation functions (migrations 20260101000700 / 0009).
+// Stored paths never contain the client filename: `<store>/<user>/<uuid>.<ext>`.
 // ---------------------------------------------------------------------------
 export function taskEvidencePath(storeId: string, uploaderId: string, mime: string): string {
   const ext = extensionForMime(mime);
   if (!ext) throw new AppError('uploadInvalidType');
   return `${storeId}/${uploaderId}/${randomUUID()}.${ext}`;
-}
-
-export function isTaskEvidencePath(path: string, storeId: string, uploaderId: string): boolean {
-  const parts = path.split('/');
-  return (
-    parts.length === 3 &&
-    parts[0] === storeId &&
-    parts[1] === uploaderId &&
-    Boolean(parts[2]) &&
-    !parts[2]!.includes('..')
-  );
 }
 
 export function attendancePhotoPath(storeId: string, employeeId: string, mime: string): string {
@@ -95,29 +105,11 @@ export function attendancePhotoPath(storeId: string, employeeId: string, mime: s
   return `${storeId}/${employeeId}/${randomUUID()}.${ext}`;
 }
 
-export function isAttendancePhotoPath(path: string, storeId: string, employeeId: string): boolean {
-  const parts = path.split('/');
-  return (
-    parts.length === 3 &&
-    parts[0] === storeId &&
-    parts[1] === employeeId &&
-    UUID_RE.test(storeId) &&
-    UUID_RE.test(employeeId)
-  );
-}
-
 export function avatarPath(userId: string, mime: string): string {
   const ext = extensionForMime(mime);
   if (!ext) throw new AppError('uploadInvalidType');
   return `${userId}/${randomUUID()}.${ext}`;
 }
-
-export function isAvatarPath(path: string, userId: string): boolean {
-  const parts = path.split('/');
-  return parts.length === 2 && parts[0] === userId && Boolean(parts[1]);
-}
-
-export const SIGNED_URL_TTL_SECONDS = 60 * 10;
 
 export function isWithinBucketPrefix(path: string, prefix: string): boolean {
   return path.startsWith(`${prefix}/`) && !path.includes('..');
