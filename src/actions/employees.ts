@@ -3,7 +3,6 @@
 import 'server-only';
 
 import { randomBytes } from 'node:crypto';
-import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -12,6 +11,8 @@ import {
   requireActionAdmin,
 } from '@/lib/auth/action-guards';
 import { assignableRoles, canManageUser } from '@/lib/auth/permissions';
+import { getSiteUrl } from '@/lib/auth/site-url';
+import { logAudit } from '@/lib/audit';
 import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
 import {
   employeeCreateSchema,
@@ -19,16 +20,6 @@ import {
   setUserStatusSchema,
 } from '@/lib/validation';
 import type { MembershipRole, UserRole } from '@/lib/types';
-
-async function resolveOrigin(): Promise<string> {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  const h = await headers();
-  const origin = h.get('origin');
-  if (origin) return origin;
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
-  const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
-  return `${proto}://${host}`;
-}
 
 function generateTempPassword(): string {
   const body = randomBytes(12).toString('base64url').replace(/[-_]/g, 'x');
@@ -148,7 +139,7 @@ export async function createEmployeeAction(
       });
     }
 
-    const origin = await resolveOrigin();
+    const origin = getSiteUrl();
     let userId: string | null = null;
     let tempPassword: string | null = null;
 
@@ -211,12 +202,12 @@ export async function createEmployeeAction(
       }
 
       // Audit using the acting user's session so actor_id is recorded.
-      await supabase.rpc('log_audit', {
-        p_action: 'employee.created',
-        p_entity_type: 'profile',
-        p_entity_id: userId,
-        p_store_id: storeId,
-        p_metadata: {
+      await logAudit(supabase, ctx, {
+        action: 'employee.created',
+        entityType: 'profile',
+        entityId: userId,
+        storeId,
+        metadata: {
           role: data.role,
           mode: data.mode,
           full_name: data.fullName,
@@ -305,15 +296,19 @@ export async function updateEmployeeAction(input: unknown): Promise<ActionResult
     // Basic profile fields can be written by the acting admin (RLS + trigger
     // guard allow super admins and store admins of employees).
     if (!isSuper) {
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from('profiles')
         .update({ full_name: data.fullName, phone: data.phone, is_active: data.isActive })
-        .eq('id', data.userId);
+        .eq('id', data.userId)
+        .select('id');
       if (error) throw error;
+      if (!updatedRows || updatedRows.length !== 1) {
+        return failure('forbidden', 'You cannot update this account');
+      }
     } else if (roleChanged || storeChanged) {
       // Privileged auth-affecting changes run through the service role only
       // after the server-side checks above have passed.
-      const { error: profileError } = await admin
+      const { data: updatedProfile, error: profileError } = await admin
         .from('profiles')
         .update({
           full_name: data.fullName,
@@ -321,8 +316,12 @@ export async function updateEmployeeAction(input: unknown): Promise<ActionResult
           is_active: data.isActive,
           role: nextRole,
         })
-        .eq('id', data.userId);
+        .eq('id', data.userId)
+        .select('id');
       if (profileError) throw profileError;
+      if (!updatedProfile || updatedProfile.length !== 1) {
+        return failure('notFound', 'Employee could not be updated');
+      }
 
       if (nextRole === 'store_admin' && desiredStoreId) {
         const { error: deleteError } = await admin
@@ -362,19 +361,23 @@ export async function updateEmployeeAction(input: unknown): Promise<ActionResult
         }
       }
     } else {
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from('profiles')
         .update({ full_name: data.fullName, phone: data.phone, is_active: data.isActive })
-        .eq('id', data.userId);
+        .eq('id', data.userId)
+        .select('id');
       if (error) throw error;
+      if (!updatedRows || updatedRows.length !== 1) {
+        return failure('notFound', 'Employee could not be updated');
+      }
     }
 
-    await supabase.rpc('log_audit', {
-      p_action: 'employee.updated',
-      p_entity_type: 'profile',
-      p_entity_id: data.userId,
-      p_store_id: desiredStoreId ?? currentStoreId,
-      p_metadata: {
+    await logAudit(supabase, ctx, {
+      action: 'employee.updated',
+      entityType: 'profile',
+      entityId: data.userId,
+      storeId: desiredStoreId ?? currentStoreId,
+      metadata: {
         role: nextRole,
         is_active: data.isActive,
         role_changed: roleChanged,
@@ -410,18 +413,22 @@ export async function setUserActiveAction(input: unknown): Promise<ActionResult<
     }
 
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: updatedRows, error } = await supabase
       .from('profiles')
       .update({ is_active: parsed.data.isActive })
-      .eq('id', parsed.data.userId);
+      .eq('id', parsed.data.userId)
+      .select('id');
     if (error) throw error;
+    if (!updatedRows || updatedRows.length !== 1) {
+      return failure('forbidden', 'You cannot update this account');
+    }
 
-    await supabase.rpc('log_audit', {
-      p_action: parsed.data.isActive ? 'employee.activated' : 'employee.deactivated',
-      p_entity_type: 'profile',
-      p_entity_id: parsed.data.userId,
-      p_store_id: loaded.target.storeIds[0] ?? null,
-      p_metadata: { is_active: parsed.data.isActive },
+    await logAudit(supabase, ctx, {
+      action: parsed.data.isActive ? 'employee.activated' : 'employee.deactivated',
+      entityType: 'profile',
+      entityId: parsed.data.userId,
+      storeId: loaded.target.storeIds[0] ?? null,
+      metadata: { is_active: parsed.data.isActive },
     });
 
     revalidatePath('/employees');
@@ -453,19 +460,19 @@ export async function sendPasswordResetAction(input: unknown): Promise<ActionRes
       .maybeSingle();
     if (profileError || !profile) return failure('notFound', 'Employee not found');
 
-    const origin = await resolveOrigin();
+    const origin = getSiteUrl();
     const { error } = await admin.auth.resetPasswordForEmail(profile.email as string, {
       redirectTo: `${origin}/auth/callback?next=/reset-password`,
     });
     if (error) return failure('generic', error.message);
 
     const supabase = await createClient();
-    await supabase.rpc('log_audit', {
-      p_action: 'employee.password_reset_sent',
-      p_entity_type: 'profile',
-      p_entity_id: userId,
-      p_store_id: loaded.target.storeIds[0] ?? null,
-      p_metadata: {},
+    await logAudit(supabase, ctx, {
+      action: 'employee.password_reset_sent',
+      entityType: 'profile',
+      entityId: userId,
+      storeId: loaded.target.storeIds[0] ?? null,
+      metadata: {},
     });
     return ok(undefined);
   } catch (error) {

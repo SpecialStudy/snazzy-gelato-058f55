@@ -7,6 +7,7 @@ import {
   requireActionAdmin,
   requireActionAuth,
 } from '@/lib/auth/action-guards';
+import { logAudit } from '@/lib/audit';
 import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
 import { canTransition } from '@/lib/domain';
 import {
@@ -22,10 +23,15 @@ import {
   validateEvidenceFile,
   type ValidatedFile,
 } from '@/lib/storage/paths';
-import { callRpc, logStorageEvent, removeObject, uploadObject } from '@/lib/storage/signed';
+import {
+  MAX_EVIDENCE_FILES,
+  isValidTaskAttachmentSet,
+  type EvidenceAttachmentMeta,
+} from '@/lib/storage/path-policy';
+import { discardServerUpload, storeServerUpload } from '@/lib/storage/server-upload';
+import { callRpc } from '@/lib/storage/signed';
 import type { Task, TaskStatus } from '@/lib/types';
 
-const MAX_EVIDENCE_FILES = 4;
 const taskUpdateSchema = taskSchema.safeExtend({ id: uuidField });
 
 async function loadTaskForAdmin(
@@ -101,13 +107,14 @@ export async function createTaskAction(input: unknown): Promise<ActionResult<{ i
       .select('id')
       .single();
     if (error) throw error;
+    if (!created) throw new Error('TASK_CREATE_FAILED');
 
-    await supabase.rpc('log_audit', {
-      p_action: 'task.created',
-      p_entity_type: 'task',
-      p_entity_id: created.id,
-      p_store_id: data.storeId,
-      p_metadata: { assigned_to: data.assignedTo, priority: data.priority },
+    await logAudit(supabase, ctx, {
+      action: 'task.created',
+      entityType: 'task',
+      entityId: created.id as string,
+      storeId: data.storeId,
+      metadata: { assigned_to: data.assignedTo, priority: data.priority },
     });
 
     revalidatePath('/tasks');
@@ -149,7 +156,7 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult<und
       });
     }
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('tasks')
       .update({
         title: data.title,
@@ -159,15 +166,19 @@ export async function updateTaskAction(input: unknown): Promise<ActionResult<und
         start_date: data.startDate,
         deadline: data.deadline,
       })
-      .eq('id', data.id);
+      .eq('id', data.id)
+      .select('id');
     if (error) throw error;
+    if (!updated || updated.length !== 1) {
+      return failure('invalidState', 'Task could not be updated');
+    }
 
-    await supabase.rpc('log_audit', {
-      p_action: 'task.updated',
-      p_entity_type: 'task',
-      p_entity_id: data.id,
-      p_store_id: data.storeId,
-      p_metadata: { priority: data.priority },
+    await logAudit(supabase, ctx, {
+      action: 'task.updated',
+      entityType: 'task',
+      entityId: data.id,
+      storeId: data.storeId,
+      metadata: { priority: data.priority },
     });
 
     revalidatePath('/tasks');
@@ -193,19 +204,23 @@ export async function cancelTaskAction(input: unknown): Promise<ActionResult<und
       return failure('invalidTransition', `Cannot cancel a task in status ${task.status}`);
     }
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('tasks')
       .update({ status: 'cancelled' })
       .eq('id', task.id)
-      .eq('status', task.status);
+      .eq('status', task.status)
+      .select('id');
     if (error) throw error;
+    if (!updated || updated.length !== 1) {
+      return failure('invalidState', 'Task status changed, please reload and try again');
+    }
 
-    await supabase.rpc('log_audit', {
-      p_action: 'task.cancelled',
-      p_entity_type: 'task',
-      p_entity_id: task.id,
-      p_store_id: task.store_id,
-      p_metadata: { from_status: task.status },
+    await logAudit(supabase, ctx, {
+      action: 'task.cancelled',
+      entityType: 'task',
+      entityId: task.id,
+      storeId: task.store_id,
+      metadata: { from_status: task.status },
     });
 
     revalidatePath('/tasks');
@@ -227,17 +242,20 @@ export async function advanceTaskAction(input: unknown): Promise<ActionResult<un
     const ctx = await requireActionAuth();
     const supabase = await createClient();
 
-    await callRpc<Task>(supabase, 'advance_task', {
+    const task = await callRpc<Task>(supabase, 'advance_task', {
       p_task_id: parsed.data.taskId,
       p_action: parsed.data.action,
     });
+    if (!task || !task.id || !task.store_id) {
+      throw new Error('TASK_NOT_FOUND');
+    }
 
-    await supabase.rpc('log_audit', {
-      p_action: parsed.data.action === 'accept' ? 'task.accepted' : 'task.started',
-      p_entity_type: 'task',
-      p_entity_id: parsed.data.taskId,
-      p_store_id: null,
-      p_metadata: { actor: ctx.userId },
+    await logAudit(supabase, ctx, {
+      action: parsed.data.action === 'accept' ? 'task.accepted' : 'task.started',
+      entityType: 'task',
+      entityId: parsed.data.taskId,
+      storeId: task.store_id,
+      metadata: { actor: ctx.userId },
     });
 
     revalidatePath('/tasks');
@@ -249,21 +267,23 @@ export async function advanceTaskAction(input: unknown): Promise<ActionResult<un
   }
 }
 
-interface UploadedEvidence {
-  storage_path: string;
-  file_name: string;
-  file_type: string;
-  file_size: number;
-}
-
 /**
- * Employee submits a task for review with optional comment + evidence files.
- * Accepts a FormData payload (taskId, comment, files) so uploads never touch
- * app storage. Every file is validated, uploaded to the private bucket under
- * the caller's own prefix, then registered atomically by submit_task().
+ * Employee submits a task for review with at least one evidence file.
+ * Accepts a FormData payload (taskId, comment, files). Every file is validated
+ * (magic bytes, MIME/extension consistency, size, safe name), uploaded to the
+ * private bucket through the server-only client under the caller's own prefix
+ * with an audit event, then registered atomically by submit_task() (which
+ * re-validates the evidence and requires a non-empty set).
  */
-export async function submitTaskAction(formData: FormData): Promise<ActionResult<{ submissionId: string }>> {
+export async function submitTaskAction(
+  formData: FormData,
+): Promise<ActionResult<{ submissionId: string }>> {
   const uploadedPaths: string[] = [];
+  let callerSupabase: Awaited<ReturnType<typeof createClient>> | null = null;
+  // Once submit_task() persists the submission + attachment rows, the
+  // uploaded objects are referenced and must NOT be rolled back if the
+  // follow-up audit write fails (the workflow itself has committed).
+  let submissionPersisted = false;
   try {
     const ctx = await requireActionAuth();
 
@@ -278,6 +298,7 @@ export async function submitTaskAction(formData: FormData): Promise<ActionResult
     }
 
     const supabase = await createClient();
+    callerSupabase = supabase;
     const { data: taskRow, error: taskError } = await supabase
       .from('tasks')
       .select('*')
@@ -312,51 +333,72 @@ export async function submitTaskAction(formData: FormData): Promise<ActionResult
       validated.push(await validateEvidenceFile(file));
     }
 
-    const attachments: UploadedEvidence[] = [];
-    for (const file of validated) {
+    const planned = validated.map((file) => {
       const path = taskEvidencePath(task.store_id, ctx.userId, file.type);
-      await uploadObject(supabase, TASK_EVIDENCE_BUCKET, path, file);
-      uploadedPaths.push(path);
-      await logStorageEvent(supabase, TASK_EVIDENCE_BUCKET, path, 'storage.uploaded');
-      attachments.push({
+      const meta: EvidenceAttachmentMeta = {
         storage_path: path,
         file_name: file.name,
         file_type: file.type,
         file_size: file.size,
+      };
+      return { file, path, meta };
+    });
+
+    const setCheck = isValidTaskAttachmentSet(
+      planned.map((p) => p.meta),
+      task.store_id,
+      ctx.userId,
+    );
+    if (!setCheck.ok) {
+      return failure('invalidInput', 'Invalid evidence attachments', {
+        files: ['Invalid evidence attachments'],
       });
+    }
+
+    for (const item of planned) {
+      await storeServerUpload({
+        callerSupabase: supabase,
+        bucket: TASK_EVIDENCE_BUCKET,
+        path: item.path,
+        file: item.file,
+        storeId: task.store_id,
+        actorId: ctx.userId,
+      });
+      uploadedPaths.push(item.path);
     }
 
     const submissionId = await callRpc<string>(supabase, 'submit_task', {
       p_task_id: taskId,
       p_comment: comment || null,
-      p_attachments: attachments,
+      p_attachments: planned.map((p) => p.meta),
     });
+    if (typeof submissionId !== 'string' || submissionId.length === 0) {
+      throw new Error('SUBMISSION_NOT_FOUND');
+    }
+    submissionPersisted = true;
 
-    await supabase.rpc('log_audit', {
-      p_action: 'task.submitted',
-      p_entity_type: 'task',
-      p_entity_id: taskId,
-      p_store_id: task.store_id,
-      p_metadata: { submission_id: submissionId, files: attachments.length },
+    await logAudit(supabase, ctx, {
+      action: 'task.submitted',
+      entityType: 'task',
+      entityId: taskId,
+      storeId: task.store_id,
+      metadata: { submission_id: submissionId, files: planned.length },
     });
 
     revalidatePath('/tasks');
     revalidatePath(`/tasks/${taskId}`);
     revalidatePath('/approvals');
     revalidatePath('/dashboard');
-    return ok({ submissionId: typeof submissionId === 'string' ? submissionId : String(submissionId) });
+    return ok({ submissionId });
   } catch (error) {
     // Remove any evidence uploaded before the workflow failed so private files
     // never linger without a database reference.
-    if (uploadedPaths.length > 0) {
+    if (!submissionPersisted && uploadedPaths.length > 0) {
       try {
-        const supabase = await createClient();
-        await Promise.all(
-          uploadedPaths.map(async (path) => {
-            await logStorageEvent(supabase, TASK_EVIDENCE_BUCKET, path, 'storage.deleted');
-            await removeObject(supabase, TASK_EVIDENCE_BUCKET, path);
-          }),
-        );
+        if (!callerSupabase) callerSupabase = await createClient();
+        for (const path of uploadedPaths) {
+          await discardServerUpload(callerSupabase, TASK_EVIDENCE_BUCKET, path);
+        }
       } catch {
         // best-effort cleanup
       }
@@ -389,18 +431,19 @@ export async function reviewTaskAction(input: unknown): Promise<ActionResult<und
     const task = await loadTaskForAdmin(supabase, submission.task_id as string);
     assertActionStoreManage(ctx, task.store_id);
 
-    await callRpc<Task>(supabase, 'review_task', {
+    const reviewed = await callRpc<Task>(supabase, 'review_task', {
       p_submission_id: data.submissionId,
       p_approve: data.decision === 'approve',
       p_comment: data.comment ? data.comment : null,
     });
+    if (!reviewed || !reviewed.id) throw new Error('TASK_NOT_FOUND');
 
-    await supabase.rpc('log_audit', {
-      p_action: data.decision === 'approve' ? 'task.approved' : 'task.rejected',
-      p_entity_type: 'task',
-      p_entity_id: task.id,
-      p_store_id: task.store_id,
-      p_metadata: { submission_id: data.submissionId, has_comment: Boolean(data.comment) },
+    await logAudit(supabase, ctx, {
+      action: data.decision === 'approve' ? 'task.approved' : 'task.rejected',
+      entityType: 'task',
+      entityId: task.id,
+      storeId: task.store_id,
+      metadata: { submission_id: data.submissionId, has_comment: Boolean(data.comment) },
     });
 
     revalidatePath('/approvals');

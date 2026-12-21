@@ -15,12 +15,12 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, lint, test and build
+    name: Typecheck, lint, test, dependency audit and build
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
-      NEXT_PUBLIC_SITE_URL: http://localhost:3100
+      NEXT_PUBLIC_SITE_URL: https://ci.androdex.invalid
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,14 +34,49 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Dependency audit (production tree)
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests
-        run: npm run test
+      - name: Unit tests (fail on missing/skipped critical tests)
+        run: node scripts/verify-tests.mjs
 
       - name: Production build
         run: npm run build
+
+  sql-tests:
+    name: SQL migrations and RLS/authorization tests (disposable Postgres 17)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: androdex_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d androdex_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/androdex_test
+      PGPASSWORD: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run bootstrap, migrations and RLS tests
+        run: bash scripts/run-sql-tests.sh

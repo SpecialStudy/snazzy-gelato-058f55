@@ -6,6 +6,12 @@ import { assertActionStoreManage, requireActionAdmin } from '@/lib/auth/action-g
 import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
 import { planIdSchema, planSchema } from '@/lib/validation';
 
+/**
+ * Plan mutations are audited at the database boundary by the
+ * `plans_audit` trigger (migration 20260101000800), which records
+ * plan.created / plan.updated / plan.deleted with the real actor and store.
+ * Do not call log_audit here as well or every change would be recorded twice.
+ */
 export async function savePlanAction(
   input: unknown,
 ): Promise<ActionResult<{ id: string }>> {
@@ -19,6 +25,16 @@ export async function savePlanAction(
 
     const supabase = await createClient();
 
+    const { data: store } = await supabase
+      .from('stores')
+      .select('id, is_active')
+      .eq('id', data.storeId)
+      .maybeSingle();
+    if (!store) return failure('notFound', 'Store not found');
+    if (!store.is_active) {
+      return failure('invalidState', 'Cannot save plans for an inactive store');
+    }
+
     if (data.employeeId) {
       const { data: membership } = await supabase
         .from('store_memberships')
@@ -30,6 +46,16 @@ export async function savePlanAction(
       if (!membership) {
         return failure('invalidInput', 'Employee is not a member of this store', {
           employeeId: ['Select an employee of this store'],
+        });
+      }
+      const { data: employeeProfile } = await supabase
+        .from('profiles')
+        .select('role, is_active')
+        .eq('id', data.employeeId)
+        .maybeSingle();
+      if (!employeeProfile || employeeProfile.role !== 'employee' || !employeeProfile.is_active) {
+        return failure('invalidInput', 'Employee account is not active', {
+          employeeId: ['Select an active employee of this store'],
         });
       }
     }
@@ -54,17 +80,21 @@ export async function savePlanAction(
         .maybeSingle();
       if (!existing) return failure('notFound', 'Plan not found');
       assertActionStoreManage(ctx, existing.store_id as string);
+      if (existing.store_id !== data.storeId) {
+        return failure('invalidInput', 'Plans cannot be moved between stores', {
+          storeId: ['Plans cannot be moved between stores'],
+        });
+      }
 
-      const { error } = await supabase.from('plans').update(row).eq('id', data.id);
+      const { data: updated, error } = await supabase
+        .from('plans')
+        .update(row)
+        .eq('id', data.id)
+        .select('id');
       if (error) throw error;
-
-      await supabase.rpc('log_audit', {
-        p_action: 'plan.updated',
-        p_entity_type: 'plan',
-        p_entity_id: data.id,
-        p_store_id: data.storeId,
-        p_metadata: { period_type: data.periodType },
-      });
+      if (!updated || updated.length !== 1) {
+        return failure('invalidState', 'Plan could not be updated');
+      }
 
       revalidatePath('/plans');
       revalidatePath('/dashboard');
@@ -77,14 +107,7 @@ export async function savePlanAction(
       .select('id')
       .single();
     if (error) throw error;
-
-    await supabase.rpc('log_audit', {
-      p_action: 'plan.created',
-      p_entity_type: 'plan',
-      p_entity_id: created.id,
-      p_store_id: data.storeId,
-      p_metadata: { period_type: data.periodType, employee_id: data.employeeId ?? null },
-    });
+    if (!created) throw new Error('PLAN_CREATE_FAILED');
 
     revalidatePath('/plans');
     revalidatePath('/dashboard');
@@ -102,24 +125,24 @@ export async function deletePlanAction(input: unknown): Promise<ActionResult<und
     const ctx = await requireActionAdmin();
     const supabase = await createClient();
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from('plans')
       .select('id, store_id')
       .eq('id', parsed.data.id)
       .maybeSingle();
+    if (existingError) throw existingError;
     if (!existing) return failure('notFound', 'Plan not found');
     assertActionStoreManage(ctx, existing.store_id as string);
 
-    const { error } = await supabase.from('plans').delete().eq('id', parsed.data.id);
+    const { data: deleted, error } = await supabase
+      .from('plans')
+      .delete()
+      .eq('id', parsed.data.id)
+      .select('id');
     if (error) throw error;
-
-    await supabase.rpc('log_audit', {
-      p_action: 'plan.deleted',
-      p_entity_type: 'plan',
-      p_entity_id: parsed.data.id,
-      p_store_id: existing.store_id as string,
-      p_metadata: {},
-    });
+    if (!deleted || deleted.length !== 1) {
+      return failure('notFound', 'Plan could not be deleted');
+    }
 
     revalidatePath('/plans');
     revalidatePath('/dashboard');

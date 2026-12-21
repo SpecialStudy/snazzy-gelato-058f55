@@ -119,6 +119,23 @@ values (
   100000, 'Great month', 'proposed', '22222222-2222-4222-8222-222222222222'
 );
 
+-- Private storage objects that exist before the workflow tests submit
+-- evidence or audit an upload. 0009 verifies object existence in
+-- storage.objects, so the fixtures must be real rows (seeded as postgres,
+-- which bypasses RLS).
+insert into storage.objects (bucket_id, name, owner)
+values
+  (
+    'task-evidence',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/99999999-9999-4999-8999-999999999999.jpg',
+    '44444444-4444-4444-8444-444444444444'
+  ),
+  (
+    'attendance-photos',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/11111111-1111-4111-8111-111111111111.jpg',
+    '44444444-4444-4444-8444-444444444444'
+  );
+
 -- ---------------------------------------------------------------------------
 -- Switch to the PostgREST-style authenticated role and impersonate users
 -- ---------------------------------------------------------------------------
@@ -1561,6 +1578,581 @@ begin
     'authenticated must be able to execute advance_task';
   assert has_function_privilege('authenticated', 'public.log_audit(text, text, uuid, uuid, jsonb)', 'execute'),
     'authenticated must be able to execute log_audit';
+end $$;
+
+-- ===========================================================================
+-- 14. 0009: audit catalog drift, forged events and storage anti-forgery
+-- ===========================================================================
+do $$
+declare
+  n integer;
+begin
+  select count(*) into n from public.audit_action_catalog;
+  assert n = 42, format('audit catalog: expected 42 actions, saw %s', n);
+
+  assert exists (
+    select 1 from public.audit_action_catalog
+    where action = 'task.submitted' and entity_type = 'task'
+      and scope = 'task_employee' and require_entity_id
+  ), 'audit catalog: task.submitted must be a task_employee event with an entity id';
+  assert exists (
+    select 1 from public.audit_action_catalog
+    where action = 'attendance.checked_in' and entity_type = 'attendance' and scope = 'system'
+  ), 'audit catalog: attendance events must be trigger-only';
+  assert exists (
+    select 1 from public.audit_action_catalog
+    where action = 'storage.uploaded' and entity_type = 'storage_object' and scope = 'storage'
+  ), 'audit catalog: storage events must be RPC-only';
+
+  -- The catalog and trigger functions are not client-reachable.
+  assert not has_table_privilege('authenticated', 'public.audit_action_catalog', 'select'),
+    'authenticated must not read the audit catalog';
+  assert not has_function_privilege('authenticated', 'public.audit_plan_change()', 'execute'),
+    'authenticated must not execute trigger functions directly';
+  assert not has_function_privilege('authenticated', 'public.audit_bonus_record()', 'execute'),
+    'authenticated must not execute bonus audit trigger directly';
+end $$;
+
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}', true);
+set local role authenticated;
+
+do $$
+declare
+  v_failed boolean;
+  n integer;
+begin
+  -- Catalogued but trigger-only events cannot be forged by an employee.
+  v_failed := false;
+  begin
+    perform public.log_audit(
+      'attendance.checked_in', 'attendance',
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '{}'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'audit: employees must not forge trigger-only attendance events';
+
+  v_failed := false;
+  begin
+    perform public.log_audit(
+      'plan.created', 'plan', '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '{}'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'audit: employees must not write store-managed plan events';
+
+  v_failed := false;
+  begin
+    perform public.log_audit(
+      'task.approved', 'task', 'c0000000-0000-4000-8000-000000000001',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '{}'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'audit: employees must not log task approvals';
+
+  v_failed := false;
+  begin
+    perform public.log_audit(
+      'task.accepted', 'profile', 'c0000000-0000-4000-8000-000000000001',
+      null, '{}'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'audit: entity type must match the catalog';
+
+  v_failed := false;
+  begin
+    perform public.log_audit('task.accepted', 'task', null, null, '{}'::jsonb);
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'AUDIT_ENTITY_REQUIRED';
+  end;
+  assert v_failed, 'audit: catalogued actions may require an entity id';
+
+  -- Anti-forgery: storage audit requires a real object row. The path is
+  -- syntactically valid but no such object was uploaded.
+  v_failed := false;
+  begin
+    perform public.log_storage_event(
+      'attendance-photos',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/44444444-4444-4444-8444-444444444444.jpg',
+      'storage.uploaded'
+    );
+  exception when sqlstate 'P0002' then
+    v_failed := sqlerrm = 'STORAGE_OBJECT_NOT_FOUND';
+  end;
+  assert v_failed, 'storage: fabricated upload paths must be rejected';
+
+  -- Direct client storage writes are denied by RLS (no INSERT policy).
+  v_failed := false;
+  begin
+    insert into storage.objects (bucket_id, name, owner)
+    values (
+      'task-evidence',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/77777777-7777-4777-8777-777777777777.jpg',
+      auth.uid()
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'storage: authenticated clients must not insert objects directly';
+
+  -- UPDATE / DELETE have no policy either: they silently affect zero rows.
+  update storage.objects
+  set name = name
+  where bucket_id = 'attendance-photos'
+    and name = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/11111111-1111-4111-8111-111111111111.jpg';
+  get diagnostics n = row_count;
+  assert n = 0, format('storage: direct UPDATE must affect 0 rows, touched %s', n);
+
+  delete from storage.objects
+  where bucket_id = 'attendance-photos'
+    and name = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/11111111-1111-4111-8111-111111111111.jpg';
+  get diagnostics n = row_count;
+  assert n = 0, format('storage: direct DELETE must affect 0 rows, touched %s', n);
+  assert exists (
+    select 1 from storage.objects
+    where bucket_id = 'attendance-photos'
+      and name = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/11111111-1111-4111-8111-111111111111.jpg'
+  ), 'storage: object must survive blocked client delete';
+
+  -- SELECT stays available for signed-URL reads.
+  assert exists (
+    select 1 from storage.objects
+    where bucket_id = 'attendance-photos'
+      and name = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/44444444-4444-4444-8444-444444444444/11111111-1111-4111-8111-111111111111.jpg'
+  ), 'storage: owners must still read their objects';
+end $$;
+
+-- Store admins can log their own store's events but not trigger-only/global ones.
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
+
+do $$
+declare
+  v_failed boolean;
+  v_id uuid;
+begin
+  v_id := public.log_audit(
+    'plan.created', 'plan', '11111111-1111-4111-8111-111111111111',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '{}'::jsonb
+  );
+  assert v_id is not null, 'audit: store admin may log plan events for their store';
+
+  v_failed := false;
+  begin
+    perform public.log_audit(
+      'plan.created', 'plan', '11111111-1111-4111-8111-111111111111',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '{}'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'audit: store admin must not log another store''s plan events';
+
+  v_failed := false;
+  begin
+    perform public.log_audit(
+      'membership.created', 'store_membership',
+      '11111111-1111-4111-8111-111111111111',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '{}'::jsonb
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'audit: membership events are trigger-only';
+end $$;
+
+-- ===========================================================================
+-- 15. 0009: task evidence is mandatory, validated and object-backed
+-- ===========================================================================
+reset role;
+
+insert into public.tasks (
+  id, store_id, title, assigned_to, created_by, priority, status, start_date, deadline
+)
+values
+  (
+    'c0000000-0000-4000-8000-000000000010', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'Evidence task', '55555555-5555-4555-8555-555555555555',
+    '22222222-2222-4222-8222-222222222222', 'medium', 'accepted', current_date,
+    now() + interval '2 days'
+  ),
+  (
+    'c0000000-0000-4000-8000-000000000011', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'No-submission task', '55555555-5555-4555-8555-555555555555',
+    '22222222-2222-4222-8222-222222222222', 'medium', 'accepted', current_date,
+    now() + interval '2 days'
+  );
+
+insert into storage.objects (bucket_id, name, owner)
+values (
+  'task-evidence',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/55555555-5555-4555-8555-555555555555/22222222-2222-4222-8222-222222222222.jpg',
+  '55555555-5555-4555-8555-555555555555'
+);
+
+select set_config('request.jwt.claims', '{"sub":"55555555-5555-4555-8555-555555555555","role":"authenticated"}', true);
+set local role authenticated;
+
+do $$
+declare
+  v_failed boolean;
+  v_sub uuid;
+  v_evidence jsonb := jsonb_build_object(
+    'storage_path',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/55555555-5555-4555-8555-555555555555/22222222-2222-4222-8222-222222222222.jpg',
+    'file_name', 'evidence.jpg',
+    'file_type', 'image/jpeg',
+    'file_size', 1234
+  );
+begin
+  -- Evidence is mandatory: null / empty / non-array payloads are refused.
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'no evidence', '[]'::jsonb
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'EVIDENCE_REQUIRED';
+  end;
+  assert v_failed, 'evidence: empty attachment list must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'null evidence', null
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'EVIDENCE_REQUIRED';
+  end;
+  assert v_failed, 'evidence: null attachment list must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'too many',
+      (select jsonb_agg(v_evidence) from generate_series(1, 5))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'TOO_MANY_ATTACHMENTS';
+  end;
+  assert v_failed, 'evidence: more than 4 attachments must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'wrong store',
+      jsonb_build_array(jsonb_set(v_evidence, '{storage_path}', to_jsonb(
+        'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/55555555-5555-4555-8555-555555555555/22222222-2222-4222-8222-222222222222.jpg'::text
+      )))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'INVALID_ATTACHMENT_PATH';
+  end;
+  assert v_failed, 'evidence: path must match task store and uploader';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'bad type',
+      jsonb_build_array(jsonb_set(v_evidence, '{file_type}', '"image/png"'::jsonb))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'INVALID_ATTACHMENT_TYPE';
+  end;
+  assert v_failed, 'evidence: MIME type must match the stored extension';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'zero size',
+      jsonb_build_array(jsonb_set(v_evidence, '{file_size}', '0'::jsonb))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'INVALID_ATTACHMENT_SIZE';
+  end;
+  assert v_failed, 'evidence: zero-byte files must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'oversize',
+      jsonb_build_array(jsonb_set(v_evidence, '{file_size}', '8388609'::jsonb))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'INVALID_ATTACHMENT_SIZE';
+  end;
+  assert v_failed, 'evidence: files above 8 MiB must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'bad name',
+      jsonb_build_array(jsonb_set(v_evidence, '{file_name}', '"payload.exe"'::jsonb))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'INVALID_ATTACHMENT_NAME';
+  end;
+  assert v_failed, 'evidence: executable file names must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'duplicate',
+      jsonb_build_array(v_evidence, v_evidence)
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'DUPLICATE_ATTACHMENT';
+  end;
+  assert v_failed, 'evidence: duplicate attachment paths must be rejected';
+
+  -- Valid shape but no uploaded object behind it.
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'missing object',
+      jsonb_build_array(jsonb_set(v_evidence, '{storage_path}', to_jsonb(
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/55555555-5555-4555-8555-555555555555/99999999-9999-4999-8999-999999999999.jpg'::text
+      )))
+    );
+  exception when sqlstate '22023' then
+    v_failed := sqlerrm = 'ATTACHMENT_NOT_FOUND';
+  end;
+  assert v_failed, 'evidence: attachments must reference an existing storage object';
+
+  -- Only the assignee may submit.
+  perform set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-8444-444444444444","role":"authenticated"}', true);
+  v_failed := false;
+  begin
+    perform public.submit_task(
+      'c0000000-0000-4000-8000-000000000010', 'not mine',
+      jsonb_build_array(v_evidence)
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'evidence: non-assignees must not submit';
+
+  -- Employees cannot jump straight to submitted.
+  perform set_config('request.jwt.claims', '{"sub":"55555555-5555-4555-8555-555555555555","role":"authenticated"}', true);
+  v_failed := false;
+  begin
+    update public.tasks set status = 'submitted'
+    where id = 'c0000000-0000-4000-8000-000000000010';
+  exception when others then
+    v_failed := true;
+  end;
+  assert v_failed, 'tasks: employees must not set submitted directly';
+
+  -- Back as the assignee: the legitimate submission succeeds.
+  perform set_config('request.jwt.claims', '{"sub":"55555555-5555-4555-8555-555555555555","role":"authenticated"}', true);
+  v_sub := public.submit_task(
+    'c0000000-0000-4000-8000-000000000010', 'Finished with evidence',
+    jsonb_build_array(v_evidence)
+  );
+  assert v_sub is not null, 'evidence: valid submission must return an id';
+  assert (
+    select status::text from public.tasks where id = 'c0000000-0000-4000-8000-000000000010'
+  ) = 'submitted', 'evidence: task must become submitted';
+  assert exists (
+    select 1 from public.task_attachments
+    where submission_id = v_sub
+      and storage_path = v_evidence ->> 'storage_path'
+      and file_type = 'image/jpeg'
+      and file_size = 1234
+  ), 'evidence: attachment metadata must be persisted';
+
+  perform set_config('androdex.test_evidence_sub', v_sub::text, true);
+end $$;
+
+-- Admin cannot bypass the submission record, and clients cannot edit it.
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
+
+do $$
+declare
+  v_failed boolean;
+  n integer;
+  v_sub uuid := current_setting('androdex.test_evidence_sub')::uuid;
+begin
+  v_failed := false;
+  begin
+    update public.tasks set status = 'submitted'
+    where id = 'c0000000-0000-4000-8000-000000000011';
+  exception when others then
+    v_failed := true;
+  end;
+  assert v_failed, 'tasks: admins cannot set submitted without a pending submission';
+
+  update public.task_submissions set status = 'approved' where id = v_sub;
+  get diagnostics n = row_count;
+  assert n = 0, format('evidence: direct submission approval must affect 0 rows, touched %s', n);
+  assert (
+    select status::text from public.task_submissions where id = v_sub
+  ) = 'pending', 'evidence: submission must remain pending after blocked direct update';
+
+  -- review_task() remains the only approval path.
+  perform public.review_task(v_sub, true, 'Evidence verified');
+  assert (
+    select status::text from public.task_submissions where id = v_sub
+  ) = 'approved', 'evidence: review_task must approve the submission';
+end $$;
+
+-- ===========================================================================
+-- 16. 0009: direct RLS mutations are audited by database triggers
+-- ===========================================================================
+reset role;
+
+-- A fresh profile for the delete-audit test (seeded as postgres: no trigger).
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password,
+  email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+)
+values (
+  '00000000-0000-0000-0000-000000000000', '88888888-8888-4888-8888-888888888888',
+  'authenticated', 'authenticated', 'rls-delete-me@example.invalid', '',
+  now(), '{"role":"employee"}', '{"full_name":"Delete Me"}', now(), now()
+);
+
+-- Attendance rows are written only through RPCs; seed one as postgres so the
+-- super-admin delete policy can exercise the attendance delete trigger.
+insert into public.attendance (
+  id, employee_id, store_id, work_date, check_in_time, notes
+) values (
+  '99999999-0000-4000-8000-000000000099',
+  '55555555-5555-4555-8555-555555555555',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  current_date - 2, now() - interval '2 days', 'delete trigger audit'
+);
+
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
+set local role authenticated;
+
+do $$
+declare
+  v_plan uuid;
+  v_rule uuid;
+  v_record uuid;
+begin
+  -- Plans: INSERT / UPDATE / DELETE all audit through the trigger.
+  insert into public.plans (
+    store_id, title, period_type, target_value, start_date, end_date, created_by
+  ) values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Trigger plan', 'monthly', 10,
+    current_date, current_date + 30, auth.uid()
+  ) returning id into v_plan;
+
+  update public.plans set target_value = 20 where id = v_plan;
+  delete from public.plans where id = v_plan;
+
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'plan.created' and entity_id = v_plan and actor_id = auth.uid()
+  ) = 1, 'audit trigger: plan.created must be recorded once';
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'plan.updated' and entity_id = v_plan and actor_id = auth.uid()
+  ) = 1, 'audit trigger: plan.updated must be recorded once';
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'plan.deleted' and entity_id = v_plan and actor_id = auth.uid()
+  ) = 1, 'audit trigger: plan.deleted must be recorded once';
+
+  -- Bonus rules: same trigger coverage.
+  insert into public.bonus_penalty_rules (
+    store_id, name, rule_type, calculation_type, amount, created_by
+  ) values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Trigger rule', 'bonus', 'fixed', 1000, auth.uid()
+  ) returning id into v_rule;
+
+  update public.bonus_penalty_rules set amount = 2000 where id = v_rule;
+  delete from public.bonus_penalty_rules where id = v_rule;
+
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'bonus_rule.created' and entity_id = v_rule and actor_id = auth.uid()
+  ) = 1, 'audit trigger: bonus_rule.created must be recorded once';
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'bonus_rule.updated' and entity_id = v_rule and actor_id = auth.uid()
+  ) = 1, 'audit trigger: bonus_rule.updated must be recorded once';
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'bonus_rule.deleted' and entity_id = v_rule and actor_id = auth.uid()
+  ) = 1, 'audit trigger: bonus_rule.deleted must be recorded once';
+
+  -- Bonus record insert/update audits through the (replaced) trigger.
+  insert into public.bonus_penalty_records (
+    employee_id, store_id, amount, reason, status, created_by
+  ) values (
+    '44444444-4444-4444-8444-444444444444', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    5000, 'Trigger proposal', 'proposed', auth.uid()
+  ) returning id into v_record;
+
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'bonus_record.created' and entity_id = v_record and actor_id = auth.uid()
+  ) = 1, 'audit trigger: bonus_record.created must be recorded once';
+end $$;
+
+-- Super admin triggers: membership, attendance, profile deletion.
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+
+do $$
+declare
+  n integer;
+  v_membership uuid;
+begin
+  select id into v_membership from public.store_memberships
+  where user_id = '44444444-4444-4444-8444-444444444444'
+    and store_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  update public.store_memberships
+  set membership_role = 'employee'
+  where id = v_membership;
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'membership.updated' and entity_id = v_membership and actor_id = auth.uid()
+  ) = 1, 'audit trigger: membership.updated must be recorded once';
+
+  -- Attendance RPCs audit through the trigger; the explicit override row must
+  -- not be duplicated by the trigger.
+  select count(*) into n from public.audit_logs where action = 'attendance.checked_in';
+  assert n >= 1, 'audit trigger: check_in RPCs must create attendance.checked_in rows';
+  select count(*) into n from public.audit_logs where action = 'attendance.checked_out';
+  assert n >= 1, 'audit trigger: check_out RPCs must create attendance.checked_out rows';
+  select count(*) into n from public.audit_logs where action = 'attendance.checkout_overridden';
+  assert n = 1, format('audit trigger: override must be audited exactly once, saw %s', n);
+
+  delete from public.attendance where id = '99999999-0000-4000-8000-000000000099';
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'attendance.deleted'
+      and entity_id = '99999999-0000-4000-8000-000000000099'
+      and actor_id = auth.uid()
+  ) = 1, 'audit trigger: attendance.deleted must be recorded once';
+
+  -- Profile deletion audits with a null store (global system event).
+  delete from public.profiles where id = '88888888-8888-4888-8888-888888888888';
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'profile.deleted'
+      and entity_id = '88888888-8888-4888-8888-888888888888'
+      and actor_id = auth.uid()
+      and store_id is null
+  ) = 1, 'audit trigger: profile.deleted must be recorded once';
+
+  -- Membership delete trigger (run last: it removes store A access).
+  delete from public.store_memberships where id = v_membership;
+  assert (
+    select count(*) from public.audit_logs
+    where action = 'membership.deleted' and entity_id = v_membership and actor_id = auth.uid()
+  ) = 1, 'audit trigger: membership.deleted must be recorded once';
 end $$;
 
 rollback;

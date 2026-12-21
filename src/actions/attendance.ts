@@ -11,7 +11,8 @@ import {
   validateSelfieFile,
   type ValidatedFile,
 } from '@/lib/storage/paths';
-import { callRpc, logStorageEvent, removeObject, uploadObject } from '@/lib/storage/signed';
+import { discardServerUpload, storeServerUpload } from '@/lib/storage/server-upload';
+import { callRpc } from '@/lib/storage/signed';
 import type { Attendance } from '@/lib/types';
 
 function nullableNumber(value: FormDataEntryValue | null): number | null | undefined {
@@ -32,6 +33,7 @@ export async function checkInAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
   let uploadedPath: string | null = null;
+  let callerSupabase: Awaited<ReturnType<typeof createClient>> | null = null;
   try {
     const ctx = await requireActionAuth();
 
@@ -50,12 +52,20 @@ export async function checkInAction(
     }
 
     const supabase = await createClient();
+    callerSupabase = supabase;
     const photo = readPhoto(formData, 'photo');
-    let validatedPhoto: ValidatedFile | null = null;
     if (photo) {
-      validatedPhoto = await validateSelfieFile(photo);
-      uploadedPath = attendancePhotoPath(data.storeId, ctx.userId, validatedPhoto.type);
-      await uploadObject(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, validatedPhoto);
+      const validatedPhoto: ValidatedFile = await validateSelfieFile(photo);
+      const path = attendancePhotoPath(data.storeId, ctx.userId, validatedPhoto.type);
+      await storeServerUpload({
+        callerSupabase: supabase,
+        bucket: ATTENDANCE_PHOTOS_BUCKET,
+        path,
+        file: validatedPhoto,
+        storeId: data.storeId,
+        actorId: ctx.userId,
+      });
+      uploadedPath = path;
     }
 
     const row = await callRpc<Attendance>(supabase, 'check_in', {
@@ -65,23 +75,14 @@ export async function checkInAction(
       p_photo_path: uploadedPath,
       p_notes: data.notes,
     });
-
-    if (uploadedPath) {
-      await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.uploaded');
-    }
+    if (!row || !row.id) throw new Error('ATTENDANCE_NOT_FOUND');
 
     revalidatePath('/attendance');
     revalidatePath('/dashboard');
     return ok({ id: String(row.id) });
   } catch (error) {
-    if (uploadedPath) {
-      try {
-        const supabase = await createClient();
-        await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.deleted');
-        await removeObject(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath);
-      } catch {
-        // best-effort cleanup
-      }
+    if (uploadedPath && callerSupabase) {
+      await discardServerUpload(callerSupabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath);
     }
     return toFailure(error);
   }
@@ -89,6 +90,7 @@ export async function checkInAction(
 
 export async function checkOutAction(formData: FormData): Promise<ActionResult<undefined>> {
   let uploadedPath: string | null = null;
+  let callerSupabase: Awaited<ReturnType<typeof createClient>> | null = null;
   try {
     const ctx = await requireActionAuth();
 
@@ -101,6 +103,7 @@ export async function checkOutAction(formData: FormData): Promise<ActionResult<u
     const data = parsed.data;
 
     const supabase = await createClient();
+    callerSupabase = supabase;
     const { data: row, error } = await supabase
       .from('attendance')
       .select('id, employee_id, store_id, check_out_time')
@@ -113,34 +116,33 @@ export async function checkOutAction(formData: FormData): Promise<ActionResult<u
 
     const photo = readPhoto(formData, 'photo');
     if (photo) {
-      const validatedPhoto = await validateSelfieFile(photo);
-      uploadedPath = attendancePhotoPath(row.store_id as string, ctx.userId, validatedPhoto.type);
-      await uploadObject(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, validatedPhoto);
+      const validatedPhoto: ValidatedFile = await validateSelfieFile(photo);
+      const path = attendancePhotoPath(row.store_id as string, ctx.userId, validatedPhoto.type);
+      await storeServerUpload({
+        callerSupabase: supabase,
+        bucket: ATTENDANCE_PHOTOS_BUCKET,
+        path,
+        file: validatedPhoto,
+        storeId: row.store_id as string,
+        actorId: ctx.userId,
+      });
+      uploadedPath = path;
     }
 
-    await callRpc<Attendance>(supabase, 'check_out', {
+    const updated = await callRpc<Attendance>(supabase, 'check_out', {
       p_attendance_id: data.attendanceId,
       p_lat: data.latitude,
       p_lng: data.longitude,
       p_photo_path: uploadedPath,
     });
-
-    if (uploadedPath) {
-      await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.uploaded');
-    }
+    if (!updated || !updated.id) throw new Error('ATTENDANCE_NOT_FOUND');
 
     revalidatePath('/attendance');
     revalidatePath('/dashboard');
     return ok(undefined);
   } catch (error) {
-    if (uploadedPath) {
-      try {
-        const supabase = await createClient();
-        await logStorageEvent(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath, 'storage.deleted');
-        await removeObject(supabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath);
-      } catch {
-        // best-effort cleanup
-      }
+    if (uploadedPath && callerSupabase) {
+      await discardServerUpload(callerSupabase, ATTENDANCE_PHOTOS_BUCKET, uploadedPath);
     }
     return toFailure(error);
   }
@@ -151,7 +153,8 @@ export async function checkOutAction(formData: FormData): Promise<ActionResult<u
  * when the employee cannot complete a geofenced self check-out (e.g. device
  * lost, GPS unavailable on site, emergency evacuation). Only super admins and
  * the store's admin may call this, never for their own attendance, always with
- * a documented reason; the RPC writes an immutable audit log entry.
+ * a documented reason; the override_check_out() RPC writes the immutable audit
+ * entry itself.
  */
 export async function overrideCheckOutAction(input: unknown): Promise<ActionResult<undefined>> {
   try {
@@ -181,12 +184,13 @@ export async function overrideCheckOutAction(input: unknown): Promise<ActionResu
       return failure('invalidState', 'Attendance is already checked out');
     }
 
-    await callRpc<Attendance>(supabase, 'override_check_out', {
+    const updated = await callRpc<Attendance>(supabase, 'override_check_out', {
       p_attendance_id: parsed.data.attendanceId,
       p_reason: parsed.data.reason,
       p_lat: parsed.data.latitude,
       p_lng: parsed.data.longitude,
     });
+    if (!updated || !updated.id) throw new Error('ATTENDANCE_NOT_FOUND');
 
     revalidatePath('/attendance');
     revalidatePath('/dashboard');

@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import { getAuthContext } from '@/lib/auth/guards';
+import { requireActionAuth } from '@/lib/auth/action-guards';
+import { logAudit } from '@/lib/audit';
 import { failure, fromZodError, ok, toFailure, type ActionResult } from '@/lib/action-result';
 import {
   localeOnlySchema,
@@ -29,15 +30,18 @@ export async function updateLocaleAction(input: unknown): Promise<ActionResult<u
     const parsed = localeOnlySchema.safeParse(input);
     if (!parsed.success) return fromZodError(parsed.error);
 
-    const ctx = await getAuthContext();
-    if (!ctx) return failure('unauthorized', 'Not signed in');
+    const ctx = await requireActionAuth();
 
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('profiles')
       .update({ preferred_language: parsed.data.preferredLanguage })
-      .eq('id', ctx.userId);
+      .eq('id', ctx.userId)
+      .select('id');
     if (error) throw error;
+    if (!updated || updated.length !== 1) {
+      return failure('notFound', 'Profile not found');
+    }
 
     await writeLocaleCookie(parsed.data.preferredLanguage);
     revalidatePath('/', 'layout');
@@ -52,15 +56,18 @@ export async function updateThemeAction(input: unknown): Promise<ActionResult<un
     const parsed = themeOnlySchema.safeParse(input);
     if (!parsed.success) return fromZodError(parsed.error);
 
-    const ctx = await getAuthContext();
-    if (!ctx) return failure('unauthorized', 'Not signed in');
+    const ctx = await requireActionAuth();
 
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('profiles')
       .update({ theme: parsed.data.theme })
-      .eq('id', ctx.userId);
+      .eq('id', ctx.userId)
+      .select('id');
     if (error) throw error;
+    if (!updated || updated.length !== 1) {
+      return failure('notFound', 'Profile not found');
+    }
 
     return ok(undefined);
   } catch (error) {
@@ -73,18 +80,21 @@ export async function updatePreferencesAction(input: unknown): Promise<ActionRes
     const parsed = preferencesSchema.safeParse(input);
     if (!parsed.success) return fromZodError(parsed.error);
 
-    const ctx = await getAuthContext();
-    if (!ctx) return failure('unauthorized', 'Not signed in');
+    const ctx = await requireActionAuth();
 
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('profiles')
       .update({
         preferred_language: parsed.data.preferredLanguage,
         theme: parsed.data.theme,
       })
-      .eq('id', ctx.userId);
+      .eq('id', ctx.userId)
+      .select('id');
     if (error) throw error;
+    if (!updated || updated.length !== 1) {
+      return failure('notFound', 'Profile not found');
+    }
 
     await writeLocaleCookie(parsed.data.preferredLanguage);
     revalidatePath('/', 'layout');
@@ -99,22 +109,25 @@ export async function updateProfileAction(input: unknown): Promise<ActionResult<
     const parsed = profileSchema.safeParse(input);
     if (!parsed.success) return fromZodError(parsed.error);
 
-    const ctx = await getAuthContext();
-    if (!ctx) return failure('unauthorized', 'Not signed in');
+    const ctx = await requireActionAuth();
 
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('profiles')
       .update({ full_name: parsed.data.fullName, phone: parsed.data.phone })
-      .eq('id', ctx.userId);
+      .eq('id', ctx.userId)
+      .select('id');
     if (error) throw error;
+    if (!updated || updated.length !== 1) {
+      return failure('notFound', 'Profile not found');
+    }
 
-    await supabase.rpc('log_audit', {
-      p_action: 'profile.updated',
-      p_entity_type: 'profile',
-      p_entity_id: ctx.userId,
-      p_store_id: null,
-      p_metadata: {},
+    await logAudit(supabase, ctx, {
+      action: 'profile.updated',
+      entityType: 'profile',
+      entityId: ctx.userId,
+      storeId: null,
+      metadata: {},
     });
 
     revalidatePath('/', 'layout');

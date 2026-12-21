@@ -14,6 +14,29 @@ import {
 import { callRpc } from '@/lib/storage/signed';
 import type { BonusPenaltyRecord, BonusPenaltyRule } from '@/lib/types';
 
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/** Returns an error action when the store does not exist or is inactive. */
+async function checkStoreActive(
+  supabase: ServerClient,
+  storeId: string,
+): Promise<ActionResult<never> | null> {
+  const { data: store, error } = await supabase
+    .from('stores')
+    .select('id, is_active')
+    .eq('id', storeId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!store) return failure('notFound', 'Store not found');
+  if (!store.is_active) return failure('invalidState', 'This store is inactive');
+  return null;
+}
+
+/**
+ * Rule mutations are audited at the database boundary by triggers on
+ * `bonus_penalty_rules` (migration 0008), so this action must not also call
+ * `log_audit` — that would produce a duplicate audit row.
+ */
 export async function saveRuleAction(input: unknown): Promise<ActionResult<{ id: string }>> {
   try {
     const parsed = ruleSchema.safeParse(input);
@@ -30,6 +53,11 @@ export async function saveRuleAction(input: unknown): Promise<ActionResult<{ id:
     }
 
     const supabase = await createClient();
+    if (data.storeId) {
+      const storeProblem = await checkStoreActive(supabase, data.storeId);
+      if (storeProblem) return storeProblem;
+    }
+
     const row = {
       store_id: data.storeId,
       name: data.name,
@@ -42,27 +70,33 @@ export async function saveRuleAction(input: unknown): Promise<ActionResult<{ id:
     };
 
     if (data.id) {
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError } = await supabase
         .from('bonus_penalty_rules')
         .select('id, store_id')
         .eq('id', data.id)
         .maybeSingle();
+      if (existingError) throw existingError;
       if (!existing) return failure('notFound', 'Rule not found');
-      if (existing.store_id) assertActionStoreManage(ctx, existing.store_id as string);
+      if (existing.store_id) {
+        assertActionStoreManage(ctx, existing.store_id as string);
+        if (existing.store_id !== data.storeId) {
+          return failure('invalidInput', 'Rules cannot be moved between stores', {
+            storeId: ['Rules cannot be moved between stores'],
+          });
+        }
+      } else if (ctx.role !== 'super_admin') {
+        return failure('forbidden');
+      }
 
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('bonus_penalty_rules')
         .update(row)
-        .eq('id', data.id);
+        .eq('id', data.id)
+        .select('id');
       if (error) throw error;
-
-      await supabase.rpc('log_audit', {
-        p_action: 'bonus_rule.updated',
-        p_entity_type: 'bonus_penalty_rule',
-        p_entity_id: data.id,
-        p_store_id: data.storeId,
-        p_metadata: { rule_type: data.ruleType, calculation_type: data.calculationType },
-      });
+      if (!updated || updated.length !== 1) {
+        return failure('invalidState', 'Rule could not be updated');
+      }
       revalidatePath('/bonuses');
       return ok({ id: data.id });
     }
@@ -73,14 +107,7 @@ export async function saveRuleAction(input: unknown): Promise<ActionResult<{ id:
       .select('id')
       .single();
     if (error) throw error;
-
-    await supabase.rpc('log_audit', {
-      p_action: 'bonus_rule.created',
-      p_entity_type: 'bonus_penalty_rule',
-      p_entity_id: created.id,
-      p_store_id: data.storeId,
-      p_metadata: { rule_type: data.ruleType, calculation_type: data.calculationType },
-    });
+    if (!created) throw new Error('RULE_CREATE_FAILED');
     revalidatePath('/bonuses');
     return ok({ id: created.id as string });
   } catch (error) {
@@ -96,11 +123,12 @@ export async function deleteRuleAction(input: unknown): Promise<ActionResult<und
     const ctx = await requireActionAdmin();
     const supabase = await createClient();
 
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from('bonus_penalty_rules')
       .select('id, store_id, name')
       .eq('id', parsed.data.id)
       .maybeSingle();
+    if (existingError) throw existingError;
     if (!existing) return failure('notFound', 'Rule not found');
     if (existing.store_id) {
       assertActionStoreManage(ctx, existing.store_id as string);
@@ -108,16 +136,15 @@ export async function deleteRuleAction(input: unknown): Promise<ActionResult<und
       return failure('forbidden');
     }
 
-    const { error } = await supabase.from('bonus_penalty_rules').delete().eq('id', parsed.data.id);
+    const { data: deleted, error } = await supabase
+      .from('bonus_penalty_rules')
+      .delete()
+      .eq('id', parsed.data.id)
+      .select('id');
     if (error) throw error;
-
-    await supabase.rpc('log_audit', {
-      p_action: 'bonus_rule.deleted',
-      p_entity_type: 'bonus_penalty_rule',
-      p_entity_id: parsed.data.id,
-      p_store_id: (existing.store_id as string | null) ?? null,
-      p_metadata: { name: existing.name },
-    });
+    if (!deleted || deleted.length !== 1) {
+      return failure('notFound', 'Rule could not be deleted');
+    }
     revalidatePath('/bonuses');
     return ok(undefined);
   } catch (error) {
@@ -128,7 +155,8 @@ export async function deleteRuleAction(input: unknown): Promise<ActionResult<und
 /**
  * Administrators create bonus/penalty PROPOSALS. Amounts are computed from the
  * selected rule (or entered manually) and stored as `proposed`; they never
- * change payroll and require a separate approval.
+ * change payroll and require a separate approval. Audit rows come from the
+ * `bonus_penalty_records` trigger.
  */
 export async function proposeAdjustmentAction(
   input: unknown,
@@ -142,7 +170,10 @@ export async function proposeAdjustmentAction(
     assertActionStoreManage(ctx, data.storeId);
     const supabase = await createClient();
 
-    // Employee must belong to the store being adjusted.
+    const storeProblem = await checkStoreActive(supabase, data.storeId);
+    if (storeProblem) return storeProblem;
+
+    // Employee must be an active employee of the store being adjusted.
     const { data: membership } = await supabase
       .from('store_memberships')
       .select('id')
@@ -153,6 +184,16 @@ export async function proposeAdjustmentAction(
     if (!membership) {
       return failure('invalidInput', 'Employee is not a member of this store', {
         employeeId: ['Select an employee of this store'],
+      });
+    }
+    const { data: employeeProfile } = await supabase
+      .from('profiles')
+      .select('role, is_active')
+      .eq('id', data.employeeId)
+      .maybeSingle();
+    if (!employeeProfile || employeeProfile.role !== 'employee' || !employeeProfile.is_active) {
+      return failure('invalidInput', 'Employee account is not active', {
+        employeeId: ['Select an active employee of this store'],
       });
     }
 
@@ -205,6 +246,7 @@ export async function proposeAdjustmentAction(
       .select('id')
       .single();
     if (error) throw error;
+    if (!created) throw new Error('ADJUSTMENT_CREATE_FAILED');
 
     revalidatePath('/bonuses');
     return ok({ id: created.id as string, amount });
@@ -236,11 +278,12 @@ export async function reviewAdjustmentAction(input: unknown): Promise<ActionResu
     // Decisions must go through the SECURITY DEFINER RPC: it enforces the
     // proposed -> approved/rejected state machine, separation of duties
     // (never self-approval), a documented reason and immutable audit trail.
-    await callRpc<BonusPenaltyRecord>(supabase, 'review_bonus_record', {
+    const reviewed = await callRpc<BonusPenaltyRecord>(supabase, 'review_bonus_record', {
       p_record_id: parsed.data.recordId,
       p_decision: parsed.data.decision,
       p_reason: parsed.data.reason,
     });
+    if (!reviewed || !reviewed.id) throw new Error('ADJUSTMENT_NOT_FOUND');
 
     revalidatePath('/bonuses');
     revalidatePath('/dashboard');
