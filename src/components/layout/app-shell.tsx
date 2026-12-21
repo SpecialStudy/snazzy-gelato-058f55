@@ -37,7 +37,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { BrandMark } from '@/components/brand';
-import { signOutAction } from '@/actions/auth';
+import { SignOutButton } from '@/components/auth/sign-out-button';
 import { updateLocaleAction, updateThemeAction } from '@/actions/preferences';
 import { createClient } from '@/lib/supabase/client';
 import type { Dictionary } from '@/i18n';
@@ -667,15 +667,13 @@ function MobileSheet({
             </div>
           </div>
 
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              className="native-tap flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-sm font-semibold text-danger"
-            >
-              <LogOut className="size-4" aria-hidden />
-              {dict.common.logout}
-            </button>
-          </form>
+          <SignOutButton
+            userId={user.id}
+            className="native-tap flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-sm font-semibold text-danger"
+          >
+            <LogOut className="size-4" aria-hidden />
+            {dict.common.logout}
+          </SignOutButton>
         </div>
       </section>
     </div>
@@ -893,16 +891,14 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             {dict.nav.settings}
           </Link>
           <div className="my-1 h-px bg-border" />
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              role="menuitem"
-              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-danger transition hover:bg-danger-soft"
-            >
-              <LogOut className="size-4" aria-hidden />
-              {dict.common.logout}
-            </button>
-          </form>
+          <SignOutButton
+            userId={user.id}
+            role="menuitem"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-danger transition hover:bg-danger-soft"
+          >
+            <LogOut className="size-4" aria-hidden />
+            {dict.common.logout}
+          </SignOutButton>
         </div>
       )}
     </div>

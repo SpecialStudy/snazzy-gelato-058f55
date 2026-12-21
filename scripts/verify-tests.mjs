@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const CRITICAL_TEST_FILES = [
+  'tests/push.test.ts',
   'tests/audit-policy.test.ts',
   'tests/site-url.test.ts',
   'tests/csp.test.ts',

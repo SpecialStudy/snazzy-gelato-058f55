@@ -489,6 +489,57 @@ begin
 end $$;
 
 -- ===========================================================================
+-- 4b. Push tokens: registration RPC only, no arbitrary row edits
+-- ===========================================================================
+do $$
+declare
+  n integer;
+  v_failed boolean := false;
+begin
+  perform public.register_push_token('rls-push-token-shared', 'android', 'RLS phone');
+
+  select count(*) into n from public.push_tokens
+  where token = 'rls-push-token-shared' and user_id = auth.uid() and platform = 'android';
+  assert n = 1, 'emp A1: register_push_token must store the caller''s token';
+
+  -- Direct insert is disabled (registration must go through the RPC).
+  v_failed := false;
+  begin
+    insert into public.push_tokens (user_id, platform, token)
+    values (
+      '44444444-4444-4444-8444-444444444444', 'android', 'rls-push-token-direct'
+    );
+  exception when insufficient_privilege then
+    v_failed := true;
+  end;
+  assert v_failed, 'emp A1: direct push token insert must fail';
+
+  -- Direct update cannot move the token to another user or change its token.
+  update public.push_tokens
+  set user_id = '55555555-5555-4555-8555-555555555555'
+  where token = 'rls-push-token-shared';
+  get diagnostics n = row_count;
+  assert n = 0, format('emp A1: direct push token update must touch 0 rows, touched %s', n);
+
+  -- Only Android tokens and non-empty/plausible tokens are accepted.
+  v_failed := false;
+  begin
+    perform public.register_push_token('rls-push-token-web', 'web', null);
+  exception when others then
+    v_failed := true;
+  end;
+  assert v_failed, 'emp A1: non-Android push platform must be rejected';
+
+  v_failed := false;
+  begin
+    perform public.register_push_token('short', 'android', null);
+  exception when others then
+    v_failed := true;
+  end;
+  assert v_failed, 'emp A1: too-short push token must be rejected';
+end $$;
+
+-- ===========================================================================
 -- 5. Employee A2: isolation from A1's tasks, submissions, attendance, bonus
 -- ===========================================================================
 select set_config('request.jwt.claims', '{"sub":"55555555-5555-4555-8555-555555555555","role":"authenticated"}', true);
@@ -554,6 +605,21 @@ begin
     v_failed := true;
   end;
   assert v_failed, 'emp A2: must not close A1''s attendance';
+
+  -- Shared device: registering A1's old token as A2 moves it to A2.
+  perform public.register_push_token('rls-push-token-shared', 'android', 'Shared phone');
+  select count(*) into n from public.push_tokens
+  where token = 'rls-push-token-shared' and user_id = auth.uid();
+  assert n = 1, 'emp A2: shared-device token must be reassigned to the current user';
+  assert not exists (
+    select 1 from public.push_tokens
+    where user_id = '44444444-4444-4444-8444-444444444444'
+  ), 'emp A2: must not see or retain A1''s push token';
+
+  -- Logout removes only the caller's token.
+  perform public.unregister_push_token('rls-push-token-shared');
+  select count(*) into n from public.push_tokens where token = 'rls-push-token-shared';
+  assert n = 0, 'emp A2: unregister_push_token must remove the token';
 end $$;
 
 -- ===========================================================================

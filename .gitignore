@@ -45,4 +45,5 @@ supabase/.branches
 *.keystore
 *.jks
 keystore.properties
+android/app/google-services.json
 /dist/
