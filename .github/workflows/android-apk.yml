@@ -58,6 +58,16 @@ jobs:
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
+      - name: Decode Firebase google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is missing. Add the Firebase Android app config as a repository secret."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+
       - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -132,6 +142,6 @@ jobs:
           files: dist/*.apk
           generate_release_notes: true
 
-      - name: Remove keystore from runner
+      - name: Remove keystore and Firebase config from runner
         if: always()
-        run: rm -f android/app/release.keystore
+        run: rm -f android/app/release.keystore android/app/google-services.json

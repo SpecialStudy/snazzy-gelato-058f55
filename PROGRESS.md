@@ -34,7 +34,7 @@
 - Project: **androdex** — ref `naruhoyuwmgrzryvvtam` — region `eu-central-1` (Frankfurt) — org "Special study".
 - URL: `https://naruhoyuwmgrzryvvtam.supabase.co`
 - `.env.local` is populated (URL, anon key, service role key, `NEXT_PUBLIC_SITE_URL=http://localhost:3100`). It is gitignored — never commit or share it.
-- All **7** migrations applied via `supabase db push` (including `20260101000600_fix_review_task_enum_cast.sql`).
+- Migrations through `20260101000800` applied via `supabase db push`; `20260101000900_push_notifications.sql` is pending rollout.
 - Auth config pushed via `supabase config push`: signups **disabled**, min password length 8, Site URL `https://androdex.vercel.app`, redirect URLs include production `/auth/callback`, `/reset-password` and the localhost:3100 dev URLs.
 - First super admin created: `admin@androdex.app` (display name "AndroDex Admin"). Password is stored in `supabase/.temp/admin-credentials.txt` (gitignored). Change it after first login via Settings → Security.
 - DB password for CLI `db push` is in `supabase/.temp/db-password.txt` (gitignored).
@@ -57,6 +57,9 @@
 | `20260101000400_storage_and_views.sql` | 3 private buckets + path-scoped storage policies, `v_attendance_daily` |
 | `20260101000500_realtime_notifications.sql` | `notifications` in `supabase_realtime` publication + `REPLICA IDENTITY FULL` |
 | `20260101000600_fix_review_task_enum_cast.sql` | enum casts in `review_task()` (metadata-only, safe to re-apply) |
+| `20260101000700_security_hardening.sql` | Geofence result/photo constraints, storage/bonus/upload hardening, push-token RLS policies |
+| `20260101000800_audit_authorization_hardening.sql` | Central audit action catalog, fail-closed audit authorization, task evidence requirements |
+| `20260101000900_push_notifications.sql` | Android push token RPCs (`register_push_token`, `unregister_push_token`), token length constraint, direct INSERT/UPDATE disabled |
 
 **Application**
 
@@ -103,11 +106,12 @@
 - Desktop shell: dark navy command sidebar with lime active indicator and glass top bar.
 - Speed: `vercel.json` pins functions to `fra1` (Frankfurt, near Tashkent and Supabase `eu-central-1`); Supabase JWT verification now uses local `getClaims()` (cached ES256 JWKS) instead of network `getUser()` in proxy and server guards; added dashboard `loading.tsx` skeleton; dashboard charts are lazy-loaded via `next/dynamic`.
 - Shared web assets update existing APK installs immediately; no APK rebuild is required for these UI/performance changes.
+- **Android push notifications (in progress):** `@capacitor/push-notifications` is wired into the authenticated shell, `push_tokens` is managed by RPCs, and `/api/push/dispatch` sends FCM HTTP v1 messages from Supabase notification webhooks. Requires a Firebase project (`GOOGLE_SERVICES_JSON` GitHub secret + `FIREBASE_SERVICE_ACCOUNT_JSON`/`PUSH_DISPATCH_SECRET` Vercel secrets), Supabase webhook and a new APK build. See `docs/features/push-notifications.md`.
 
 ## Known limitations (by design)
 
 - Bonus/penalty records are proposals; nothing is auto-deducted from payroll.
-- In-app notifications only (Realtime); no native push or email notifications beyond Supabase Auth emails.
+- In-app notifications via Realtime plus Android FCM push (after Firebase setup); no iOS/Web push and no email notifications beyond Supabase Auth emails.
 - `late_grace_minutes` is a global setting; geofence radius is per store.
 - Super-admin performance "submitted" counts aggregate across stores for multi-store employees (minor known limitation).
 - No mock/seed data is shipped.

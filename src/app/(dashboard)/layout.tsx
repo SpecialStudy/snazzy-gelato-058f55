@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
+import { PushRegistration } from '@/components/push/push-registration';
 import { requireAuth } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
 import { createClient } from '@/lib/supabase/server';
@@ -27,6 +28,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       dict={dict}
       initialUnread={count ?? 0}
     >
+      <PushRegistration userId={ctx.userId} />
       {children}
     </AppShell>
   );
