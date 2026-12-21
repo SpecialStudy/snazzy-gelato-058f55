@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { resolveActionError, useI18n } from '@/components/i18n-provider';
+import type { TranslationKey, Translator } from '@/i18n';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
 import { ActionButton } from '@/components/ui/action-button';
@@ -100,6 +101,22 @@ type Tab = 'rules' | 'records';
 
 const STATUS_TONE = ADJUSTMENT_TONE;
 
+/** Human-readable labels for the system-computed metric keys stored on rules. */
+const METRIC_LABEL_KEYS: Record<string, TranslationKey> = {
+  completed_tasks: 'bonuses.metricLabels.completedTasks',
+  overdue_tasks: 'bonuses.metricLabels.overdueTasks',
+  submitted_tasks: 'bonuses.metricLabels.submittedTasks',
+  late_days: 'bonuses.metricLabels.lateDays',
+  attendance_days: 'bonuses.metricLabels.attendanceDays',
+  performance_score: 'bonuses.metricLabels.performanceScore',
+};
+const METRIC_OPTIONS = Object.keys(METRIC_LABEL_KEYS);
+
+function formatRuleMetric(metric: string, t: Translator): string {
+  const key = METRIC_LABEL_KEYS[metric];
+  return key ? t(key) : metric;
+}
+
 function formatRuleAmount(rule: { amount: number; calculationType: CalculationType }, locale: Locale): string {
   if (rule.calculationType === 'percentage') {
     return `${formatNumber(rule.amount, locale)}%`;
@@ -146,16 +163,35 @@ export function BonusesView({
   const summary = useMemo(() => {
     let bonus = 0;
     let penalty = 0;
+    let pendingBonus = 0;
+    let pendingPenalty = 0;
+    let approvedBonusCount = 0;
+    let approvedPenaltyCount = 0;
     let pending = 0;
     for (const record of records) {
       if (record.status === 'approved') {
-        if (record.ruleType === 'bonus') bonus += record.amount;
-        else if (record.ruleType === 'penalty') penalty += record.amount;
+        if (record.ruleType === 'bonus') {
+          bonus += record.amount;
+          approvedBonusCount += 1;
+        } else if (record.ruleType === 'penalty') {
+          penalty += record.amount;
+          approvedPenaltyCount += 1;
+        }
       } else if (record.status === 'proposed') {
         pending += 1;
+        if (record.ruleType === 'bonus') pendingBonus += record.amount;
+        else if (record.ruleType === 'penalty') pendingPenalty += record.amount;
       }
     }
-    return { bonus, penalty, pending };
+    return {
+      bonus,
+      penalty,
+      pendingBonus,
+      pendingPenalty,
+      pending,
+      approvedBonusCount,
+      approvedPenaltyCount,
+    };
   }, [records]);
 
   const filteredRecords = useMemo(
@@ -180,16 +216,18 @@ export function BonusesView({
         </FormBanner>
       )}
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+      <div className="mb-3 grid gap-4 sm:grid-cols-3">
         <StatCard
           label={t('bonuses.bonusesSummary')}
           value={formatCurrency(summary.bonus, locale)}
+          hint={t('bonuses.approvedRecordsHint', { count: summary.approvedBonusCount })}
           icon={Wallet}
           tone="success"
         />
         <StatCard
           label={t('bonuses.penaltiesSummary')}
           value={formatCurrency(summary.penalty, locale)}
+          hint={t('bonuses.approvedRecordsHint', { count: summary.approvedPenaltyCount })}
           icon={Scale}
           tone="danger"
         />
@@ -199,6 +237,18 @@ export function BonusesView({
           icon={Clock}
           tone={summary.pending > 0 ? 'warning' : 'neutral'}
         />
+      </div>
+
+      <div className="mb-5 space-y-1 text-xs leading-relaxed text-muted">
+        <p>{t('bonuses.summaryNote')}</p>
+        {summary.pending > 0 && (
+          <p className="font-medium text-foreground">
+            {t('bonuses.pendingBreakdown', {
+              bonus: formatCurrency(summary.pendingBonus, locale),
+              penalty: formatCurrency(summary.pendingPenalty, locale),
+            })}
+          </p>
+        )}
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -321,7 +371,9 @@ export function BonusesView({
                     {rule.metric && (
                       <div>
                         <p className="text-xs text-muted">{t('bonuses.metric')}</p>
-                        <p className="mt-0.5 font-mono text-xs break-all">{rule.metric}</p>
+                        <p className="mt-0.5 text-sm font-medium">
+                          {formatRuleMetric(rule.metric, t)}
+                        </p>
                       </div>
                     )}
                     {rule.threshold !== null && (
@@ -838,12 +890,21 @@ function RuleFormModal({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('bonuses.metric')} htmlFor="rule-metric" error={errors.metric?.message}>
-            <Input
+            <Select
               id="rule-metric"
-              placeholder={t('bonuses.metricPlaceholder')}
               aria-invalid={Boolean(errors.metric)}
               {...register('metric')}
-            />
+            >
+              <option value="">{t('bonuses.noMetric')}</option>
+              {METRIC_OPTIONS.map((metric) => (
+                <option key={metric} value={metric}>
+                  {formatRuleMetric(metric, t)}
+                </option>
+              ))}
+              {rule?.metric && !METRIC_LABEL_KEYS[rule.metric] && (
+                <option value={rule.metric}>{rule.metric}</option>
+              )}
+            </Select>
           </Field>
           <Field
             label={t('bonuses.threshold')}
