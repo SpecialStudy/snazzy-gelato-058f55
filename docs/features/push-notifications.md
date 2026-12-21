@@ -142,8 +142,11 @@ Web-only changes continue to load without an APK rebuild.
 
 ## Operations and limitations
 
-- **Delivery is at-least-once** because the Supabase webhook retries non-2xx
-  responses. FCM `tag` deduplicates the tray entry.
+- **FCM deduplication**: the FCM notification `tag` is the notification id, so
+  a replayed webhook updates the existing tray notification instead of
+  duplicating it. Supabase Database Webhooks send `pg_net` HTTP requests
+  asynchronously and do not automatically retry non-2xx responses; delivery
+  counts and failures are visible in Vercel Function logs (counts only).
 - **Stale tokens** (`UNREGISTERED`, `SENDER_ID_MISMATCH`, HTTP 404) are deleted
   automatically by the dispatch route.
 - **No delivery history table**: delivery diagnostics are limited to FCM

@@ -23,7 +23,7 @@
 
 - Project: `just-me-98db/androdex` (Vercel CLI 69.5.1, logged in as `specialstudy`), Hobby plan, region `iad1`.
 - Production URL: **https://androdex.vercel.app** (HTTPS, required for GPS/camera).
-- Env vars set for Production: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Config), `SUPABASE_SERVICE_ROLE_KEY` (Secret), `NEXT_PUBLIC_SITE_URL=https://androdex.vercel.app`.
+- Env vars set for Production: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Config), `SUPABASE_SERVICE_ROLE_KEY` (Secret), `NEXT_PUBLIC_SITE_URL=https://androdex.vercel.app`, `FIREBASE_SERVICE_ACCOUNT_JSON` (Secret, base64 service-account JSON), `PUSH_DISPATCH_SECRET` (Secret).
 - GitHub auto-deploy is not connected (Vercel could not access the repo); deploy with `vercel --prod --yes` from the repo root.
 - Vercel CLI added `VERCEL_OIDC_TOKEN` to `.env.local` (gitignored) and `.vercel/` is created locally (gitignored).
 - Vercel plugin and skills are installed in OpenCode (`vercel-plugin`); Vercel MCP is configured by the plugin but still needs `/mcps` authentication.
@@ -34,7 +34,9 @@
 - Project: **androdex** — ref `naruhoyuwmgrzryvvtam` — region `eu-central-1` (Frankfurt) — org "Special study".
 - URL: `https://naruhoyuwmgrzryvvtam.supabase.co`
 - `.env.local` is populated (URL, anon key, service role key, `NEXT_PUBLIC_SITE_URL=http://localhost:3100`). It is gitignored — never commit or share it.
-- Migrations through `20260101000800` applied via `supabase db push`; `20260101000900_push_notifications.sql` is pending rollout.
+- All migrations through `20260101000900_push_notifications.sql` applied via `supabase db push --remote --yes`.
+- Supabase Database Webhooks integration + `pg_net` installed; trigger `push_notifications` on `public.notifications` INSERT calls `https://androdex.vercel.app/api/push/dispatch` with the `x-push-secret` header.
+- Firebase project `androdex-3c828` (Spark plan), Android app `uz.androdex.app` registered; `google-services.json` stored as GitHub secret `GOOGLE_SERVICES_JSON` (and gitignored at `android/app/google-services.json` for local builds).
 - Auth config pushed via `supabase config push`: signups **disabled**, min password length 8, Site URL `https://androdex.vercel.app`, redirect URLs include production `/auth/callback`, `/reset-password` and the localhost:3100 dev URLs.
 - First super admin created: `admin@androdex.app` (display name "AndroDex Admin"). Password is stored in `supabase/.temp/admin-credentials.txt` (gitignored). Change it after first login via Settings → Security.
 - DB password for CLI `db push` is in `supabase/.temp/db-password.txt` (gitignored).
@@ -106,12 +108,12 @@
 - Desktop shell: dark navy command sidebar with lime active indicator and glass top bar.
 - Speed: `vercel.json` pins functions to `fra1` (Frankfurt, near Tashkent and Supabase `eu-central-1`); Supabase JWT verification now uses local `getClaims()` (cached ES256 JWKS) instead of network `getUser()` in proxy and server guards; added dashboard `loading.tsx` skeleton; dashboard charts are lazy-loaded via `next/dynamic`.
 - Shared web assets update existing APK installs immediately; no APK rebuild is required for these UI/performance changes.
-- **Android push notifications (in progress):** `@capacitor/push-notifications` is wired into the authenticated shell, `push_tokens` is managed by RPCs, and `/api/push/dispatch` sends FCM HTTP v1 messages from Supabase notification webhooks. Requires a Firebase project (`GOOGLE_SERVICES_JSON` GitHub secret + `FIREBASE_SERVICE_ACCOUNT_JSON`/`PUSH_DISPATCH_SECRET` Vercel secrets), Supabase webhook and a new APK build. See `docs/features/push-notifications.md`.
+- **Android push notifications (live, pending APK install):** `@capacitor/push-notifications` is wired into the authenticated shell, `push_tokens` is managed by RPCs, and `/api/push/dispatch` sends FCM HTTP v1 messages from the Supabase notification trigger. Firebase project `androdex-3c828`, secrets, migration, webhook trigger and Vercel production env are configured; install the new APK (`v1.0.1`) to activate push on devices. See `docs/features/push-notifications.md`.
 
 ## Known limitations (by design)
 
 - Bonus/penalty records are proposals; nothing is auto-deducted from payroll.
-- In-app notifications via Realtime plus Android FCM push (after Firebase setup); no iOS/Web push and no email notifications beyond Supabase Auth emails.
+- In-app notifications via Realtime plus Android FCM push; no iOS/Web push and no email notifications beyond Supabase Auth emails.
 - `late_grace_minutes` is a global setting; geofence radius is per store.
 - Super-admin performance "submitted" counts aggregate across stores for multi-store employees (minor known limitation).
 - No mock/seed data is shipped.
