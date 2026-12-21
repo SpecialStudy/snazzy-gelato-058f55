@@ -101,12 +101,14 @@
 - **v1.0.0 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.0/androdex-1.0.0.apk (1.04 MB, signed, `versionName 1.0.0`, `applicationId uz.androdex.app`).
 - Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
 - **v1.0.2 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.2/androdex-1.0.2.apk (signed, `versionName 1.0.2`). Adds Android hardware back navigation inside the WebView; at the root screen Back moves the app to the background instead of closing it. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.2
+- **v1.0.3 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.3/androdex-1.0.3.apk (signed, `versionName 1.0.3`). Adds in-app updates: the app checks `releases/latest/download/latest.json` on resume and offers a one-tap download + system install. Each release also publishes stable `androdex-latest.apk` and `latest.json` assets. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.3
 
 ## Mobile feedback fixes (2026-12-21)
 
 - Android APK v1.0.2 handles hardware/gesture Back via `OnBackPressedCallback`: navigates WebView history when possible, otherwise moves the task to the background.
 - Bonus & penalty rules show localized metric names (e.g. `Bajarilgan vazifalar` instead of `completed_tasks`) and the rule form uses a localized metric selector.
 - Bonus summary now states that approved totals come only from approved records (not rule amounts), shows approved record counts and displays pending bonus/penalty amounts separately.
+- Android APK v1.0.3 adds in-app updates (`AppUpdater.java`): fetches the latest release manifest at most once per 6 hours, compares `versionCode`, and offers a one-tap download via `DownloadManager` + system package installer (`REQUEST_INSTALL_PACKAGES`, `FileProvider`). "Keyinroq" remembers the skipped version until a newer one appears. Users install v1.0.3 once manually; all later updates are in-app. Web content already updated automatically.
 
 ## Native-app redesign & speed pass (2026-12-20)
 

@@ -4,4 +4,14 @@
     <string name="title_activity_main">AndroDex</string>
     <string name="package_name">uz.androdex.app</string>
     <string name="custom_url_scheme">uz.androdex.app</string>
+
+    <string name="update_title">Yangi versiya mavjud</string>
+    <string name="update_message">AndroDex %1$s versiyasi tayyor. Hozir yangilaymizmi?</string>
+    <string name="update_now">Yangilash</string>
+    <string name="update_later">Keyinroq</string>
+    <string name="update_permission_title">Ruxsat kerak</string>
+    <string name="update_permission_message">Yangilanishni o\'rnatish uchun AndroDex\'ga noma\'lum manbalardan ilova o\'rnatishga ruxsat bering. Sozlamalar ochiladi.</string>
+    <string name="update_permission_ok">Sozlamalarga o\'tish</string>
+    <string name="update_downloading">Yangilanish yuklab olinmoqda…</string>
+    <string name="update_download_failed">Yangilanishni yuklab bo\'lmadi. Keyinroq qayta urinib ko\'ring.</string>
 </resources>

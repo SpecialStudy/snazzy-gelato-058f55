@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="update_title">Доступно обновление</string>
+    <string name="update_message">Версия AndroDex %1$s готова. Обновить сейчас?</string>
+    <string name="update_now">Обновить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_permission_title">Нужно разрешение</string>
+    <string name="update_permission_message">Чтобы установить обновление, разрешите AndroDex устанавливать приложения из неизвестных источников. Откроются настройки.</string>
+    <string name="update_permission_ok">Открыть настройки</string>
+    <string name="update_downloading">Обновление загружается…</string>
+    <string name="update_download_failed">Не удалось загрузить обновление. Попробуйте позже.</string>
+</resources>

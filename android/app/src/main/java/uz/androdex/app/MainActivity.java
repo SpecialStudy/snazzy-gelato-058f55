@@ -8,10 +8,13 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    private AppUpdater appUpdater;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        appUpdater = new AppUpdater(this);
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -26,5 +29,21 @@ public class MainActivity extends BridgeActivity {
                 moveTaskToBack(true);
             }
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (appUpdater != null) {
+            appUpdater.onResume();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (appUpdater != null) {
+            appUpdater.destroy();
+        }
+        super.onDestroy();
     }
 }

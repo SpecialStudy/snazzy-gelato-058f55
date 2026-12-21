@@ -230,13 +230,14 @@ Do **not** run the SQL suite against production.
 
 Build a signed release APK with `.github/workflows/android-apk.yml`:
 
-- **Latest APK (v1.0.2):** [androdex-1.0.2.apk](https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.2/androdex-1.0.2.apk) — release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.2
+- **Latest APK (v1.0.3):** [androdex-1.0.3.apk](https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.3/androdex-1.0.3.apk) — release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.3
 
 - **Manual build:** Actions → *Android APK* → *Run workflow* (`version_name`, `version_code`). APK is uploaded as artifact `androdex-apk-<version>`.
-- **Release build:** push a tag `v1.0.0` (or later). The workflow builds with that version name, attaches `androdex-<version>.apk` to a GitHub Release, and sets `versionCode` from the tag timestamp.
+- **Release build:** push a tag `v1.0.0` (or later). The workflow builds with that version name, attaches `androdex-<version>.apk` plus the stable `androdex-latest.apk` and `latest.json` to a GitHub Release, and sets `versionCode` from the tag timestamp.
 - **Required repository secrets:** `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (release signing keystore — never committed; keep a safe backup) and `GOOGLE_SERVICES_JSON` (Firebase Android config; never committed).
 - **Updates:** web changes go live without rebuilding the APK (the WebView loads the deployed site). APK rebuild is only needed for native changes (icon, permissions, wrapper config) and must use the same keystore plus a higher `version_code`.
-- **Install on phone:** download the APK from the GitHub Release/artifact link and allow installing from unknown sources.
+- **In-app updates:** on resume (at most once per 6 hours) the app fetches `https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/latest/download/latest.json`, compares `versionCode` with the installed build and, if newer, offers a one-tap update. The APK is downloaded with `DownloadManager` and handed to the system installer; the first time, Android asks to allow installing from this source. `AppUpdater.java` implements this; the manifest and stable APK are published automatically by the release workflow.
+- **Install on phone:** download the APK from the GitHub Release/artifact link and allow installing from unknown sources. After v1.0.3 is installed once, later updates arrive inside the app.
 
 ### Smoke checklist
 
