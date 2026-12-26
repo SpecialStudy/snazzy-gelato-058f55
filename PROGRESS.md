@@ -102,7 +102,16 @@
 - Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
 - **v1.0.2 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.2/androdex-1.0.2.apk (signed, `versionName 1.0.2`). Adds Android hardware back navigation inside the WebView; at the root screen Back moves the app to the background instead of closing it. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.2
 - **v1.0.3 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.3/androdex-1.0.3.apk (signed, `versionName 1.0.3`). Adds in-app updates: the app checks `releases/latest/download/latest.json` on resume and offers a one-tap download + system install. Each release also publishes stable `androdex-latest.apk` and `latest.json` assets. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.3
+- **v1.2.0 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.2.0/androdex-1.2.0.apk (signed, `versionName 1.2.0`). Ships the mint-teal redesign for mobile and desktop (mint hero headers, deep teal sidebar, floating pill bottom navigation, 24px cards, pill buttons/inputs, DateBlock task rows, ProgressRing, StatStrip, rounded More sheet, login/landing refresh, light/dark themes). Web changes load without rebuilding the APK; v1.2.0 is offered as an in-app update to earlier installs. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.2.0
 - **v1.1.0 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.1.0/androdex-1.1.0.apk (signed, `versionName 1.1.0`). Ships the task-first mobile UX for employees and managers (role-based 4/5-tab navigation, role-specific dashboards, mobile task cards and detail layout, optional attendance selfie with location states, mobile employee cards). Web changes load without rebuilding the APK; v1.1.0 is offered as an in-app update to v1.0.3 installs. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.1.0
+
+## Mint-teal redesign (v1.2.0, 2026-12-26)
+
+- Design tokens rewritten for light (soft mint background, teal primary) and dark (deep teal/navy surfaces, mint primary) themes; gold reserved for brand marks.
+- Shared primitives: pill buttons/inputs/selects, 24px cards, `CardLink`, mint gradient `Avatar`, `DateBlock`, `ProgressRing`, 3-column `StatStrip`; badge/modal/chart tokens updated.
+- Navigation: deep teal desktop sidebar with mint active pill, glass mobile app bar, floating dark pill mobile tab bar with mint active pill, rounded 32px More sheet with pill preference toggles.
+- Screens: dashboards (admin + employee), tasks, task detail, attendance, employees, profile/settings, login, landing — mobile 390px/320px and desktop 1440px, light and dark.
+- No database migrations, RLS/auth changes or new i18n strings; `formatDayMonth` added with tests in `tests/format.test.ts`. Screenshots: `docs/mint-teal-redesign-screenshots.md`.
 
 ## Task-first mobile UX (v1.1.0, 2026-12-26)
 
