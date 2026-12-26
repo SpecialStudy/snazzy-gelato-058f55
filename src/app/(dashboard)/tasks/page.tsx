@@ -6,14 +6,30 @@ import { getServerI18n } from '@/lib/i18n-server';
 import { createClient } from '@/lib/supabase/server';
 import { TasksView, type TaskListItem } from '@/components/tasks/tasks-view';
 import { Button } from '@/components/ui/primitives';
+import { isValidUuid } from '@/lib/data/validators';
 import type { Profile, Store, Task } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'Tasks' };
 
-export default async function TasksPage() {
+export default async function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ assignee?: string }>;
+}) {
   const ctx = await requireAuth();
   const { t } = await getServerI18n();
   const supabase = await createClient();
+  const params = await searchParams;
+  const isAdmin = ctx.role !== 'employee';
+
+  // Related-tasks links pass `?assignee=<profileId>`. Employees may only
+  // filter to themselves; RLS still restricts which tasks are returned.
+  const requestedAssignee =
+    params.assignee && isValidUuid(params.assignee) ? params.assignee : undefined;
+  const initialAssigneeId =
+    requestedAssignee && (isAdmin || requestedAssignee === ctx.userId)
+      ? requestedAssignee
+      : undefined;
 
   const [tasksRes, profilesRes, storesRes] = await Promise.all([
     supabase.from('tasks').select('*').order('deadline', { ascending: true }),
@@ -52,19 +68,20 @@ export default async function TasksPage() {
   }));
 
   const stores = [...storeNames.entries()].map(([id, name]) => ({ id, name }));
-  const isAdmin = ctx.role !== 'employee';
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.7rem]">
-            {t('tasks.title')}
+            {isAdmin ? t('tasks.title') : t('tasks.myTasksTitle')}
           </h1>
-          <p className="mt-1 text-sm text-muted">{t('tasks.subtitle')}</p>
+          <p className="mt-1 text-sm text-muted">
+            {isAdmin ? t('tasks.subtitle') : t('tasks.myTasksSubtitle')}
+          </p>
         </div>
         {isAdmin && (
-          <Link href="/tasks/new">
+          <Link href="/tasks/new" className="native-tap">
             <Button size="sm">
               <Plus className="size-4" aria-hidden />
               {t('tasks.newTask')}
@@ -74,10 +91,15 @@ export default async function TasksPage() {
       </div>
 
       <TasksView
+        key={initialAssigneeId ?? 'all'}
         tasks={tasks}
         stores={stores}
         isAdmin={isAdmin}
         currentUserId={ctx.userId}
+        initialAssigneeId={initialAssigneeId}
+        initialAssigneeName={
+          initialAssigneeId ? profileNames.get(initialAssigneeId) ?? undefined : undefined
+        }
       />
     </div>
   );

@@ -49,33 +49,47 @@ interface NavItem {
   labelKey: keyof Dictionary['nav'];
   icon: LucideIcon;
   roles: UserRole[];
-  section: 'main' | 'manage' | 'system';
+  section: 'main' | 'manage' | 'insights' | 'system';
 }
 
 const ALL: UserRole[] = ['super_admin', 'store_admin', 'employee'];
 const ADMINS: UserRole[] = ['super_admin', 'store_admin'];
 
+// Order here defines the desktop sidebar and the manager "More" sheet.
+// Employees only see: Workspace (Home, My Tasks, Attendance) and
+// System (Notifications, Profile, Settings); personal modules (Plans,
+// Performance, Bonuses) live under Insights and are linked from Profile.
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ALL, section: 'main' },
   { href: '/tasks', labelKey: 'tasks', icon: ListChecks, roles: ALL, section: 'main' },
   { href: '/attendance', labelKey: 'attendance', icon: Clock, roles: ALL, section: 'main' },
-  { href: '/plans', labelKey: 'plans', icon: Target, roles: ALL, section: 'main' },
-  { href: '/performance', labelKey: 'performance', icon: TrendingUp, roles: ALL, section: 'main' },
-  { href: '/bonuses', labelKey: 'bonuses', icon: Wallet, roles: ALL, section: 'main' },
-  { href: '/notifications', labelKey: 'notifications', icon: Bell, roles: ALL, section: 'main' },
-  { href: '/stores', labelKey: 'stores', icon: Store, roles: ADMINS, section: 'manage' },
-  { href: '/employees', labelKey: 'employees', icon: Users, roles: ADMINS, section: 'manage' },
+  { href: '/employees', labelKey: 'employees', icon: Users, roles: ADMINS, section: 'main' },
   { href: '/approvals', labelKey: 'approvals', icon: BadgeCheck, roles: ADMINS, section: 'manage' },
+  { href: '/stores', labelKey: 'stores', icon: Store, roles: ADMINS, section: 'manage' },
   { href: '/reports', labelKey: 'reports', icon: FileBarChart, roles: ADMINS, section: 'manage' },
+  { href: '/plans', labelKey: 'plans', icon: Target, roles: ALL, section: 'insights' },
+  { href: '/performance', labelKey: 'performance', icon: TrendingUp, roles: ALL, section: 'insights' },
+  { href: '/bonuses', labelKey: 'bonuses', icon: Wallet, roles: ALL, section: 'insights' },
   { href: '/audit', labelKey: 'audit', icon: ScrollText, roles: ['super_admin'], section: 'system' },
+  { href: '/notifications', labelKey: 'notifications', icon: Bell, roles: ALL, section: 'system' },
+  { href: '/profile', labelKey: 'profile', icon: UserCircle, roles: ALL, section: 'system' },
   { href: '/settings', labelKey: 'settings', icon: Settings, roles: ALL, section: 'system' },
 ];
+
+const NAV_SECTIONS: Array<NavItem['section']> = ['main', 'manage', 'insights', 'system'];
 
 const SECTION_LABEL: Record<NavItem['section'], keyof Dictionary['nav']> = {
   main: 'sectionMain',
   manage: 'sectionManage',
+  insights: 'sectionInsights',
   system: 'sectionSystem',
 };
+
+/** Role-aware label: employees see "My Tasks" instead of the admin task list. */
+function navLabel(item: NavItem, dict: Dictionary, role: UserRole): string {
+  if (item.href === '/tasks' && role === 'employee') return dict.nav.myTasks;
+  return dict.nav[item.labelKey];
+}
 
 export interface ShellUser {
   id: string;
@@ -171,8 +185,17 @@ export function AppShell({
     };
   }, [mobileOpen]);
 
+  // Close the mobile sheet with Escape.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpenPath(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
+
   const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
-  const sections: Array<NavItem['section']> = ['main', 'manage', 'system'];
   const isAdmin = user.role !== 'employee';
 
   const currentItem = visibleItems.find((item) => matchesPath(pathname, item.href));
@@ -180,16 +203,14 @@ export function AppShell({
     currentItem?.labelKey === 'dashboard'
       ? dict.nav.home
       : currentItem
-        ? dict.nav[currentItem.labelKey]
-        : pathname.startsWith('/profile')
-          ? dict.nav.profile
-          : dict.brand.appName;
+        ? navLabel(currentItem, dict, user.role)
+        : dict.brand.appName;
 
   const isTabRoute =
     matchesPath(pathname, '/dashboard') ||
     matchesPath(pathname, '/tasks') ||
     matchesPath(pathname, '/attendance') ||
-    (isAdmin ? matchesPath(pathname, '/employees') : matchesPath(pathname, '/plans'));
+    (isAdmin ? matchesPath(pathname, '/employees') : matchesPath(pathname, '/profile'));
 
   return (
     <div className="min-h-dvh bg-background">
@@ -216,7 +237,7 @@ export function AppShell({
         </div>
 
         <nav className="scrollbar-thin relative flex-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
-          {sections.map((section) => {
+          {NAV_SECTIONS.map((section) => {
             const items = visibleItems.filter((item) => item.section === section);
             if (items.length === 0) return null;
             return (
@@ -252,7 +273,9 @@ export function AppShell({
                             )}
                             aria-hidden
                           />
-                          <span className="flex-1 truncate">{dict.nav[item.labelKey]}</span>
+                          <span className="flex-1 truncate">
+                            {navLabel(item, dict, user.role)}
+                          </span>
                           {item.href === '/notifications' && unread > 0 && (
                             <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--accent-lime)] px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
                               {unread > 99 ? '99+' : unread}
@@ -293,14 +316,25 @@ export function AppShell({
           </Link>
           <div className="flex shrink-0 items-center gap-1.5">
             <NotificationBell unread={unread} label={dict.nav.notifications} />
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label={dict.nav.profile}
-              className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
-            >
-              {initials(user.fullName)}
-            </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label={dict.nav.more}
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
+              >
+                {initials(user.fullName)}
+              </button>
+            ) : (
+              <Link
+                href="/profile"
+                aria-label={dict.nav.profile}
+                aria-current={matchesPath(pathname, '/profile') ? 'page' : undefined}
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
+              >
+                {initials(user.fullName)}
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -323,23 +357,23 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-32 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile bottom tab bar: 4 tabs for employees, 5 for managers */}
       <MobileTabBar
         isAdmin={isAdmin}
         pathname={pathname}
         dict={dict}
         unread={unread}
-        moreActive={mobileOpen || !isTabRoute}
+        moreActive={isAdmin && (mobileOpen || !isTabRoute)}
         onOpenMore={() => setMobileOpenPath((v) => (v === pathname ? null : pathname))}
       />
 
-      {/* Mobile "More" sheet */}
-      {mobileOpen && (
+      {/* Mobile "More" sheet (managers only) */}
+      {isAdmin && mobileOpen && (
         <MobileSheet
           user={user}
           locale={locale}
@@ -389,7 +423,7 @@ function MobileTabBar({
     {
       key: 'tasks',
       href: '/tasks',
-      label: dict.nav.tasks,
+      label: isAdmin ? dict.nav.tasks : dict.nav.myTasksTab,
       icon: ListChecks,
       active: matchesPath(pathname, '/tasks'),
     },
@@ -400,27 +434,31 @@ function MobileTabBar({
       icon: Clock,
       active: matchesPath(pathname, '/attendance'),
     },
-    isAdmin
-      ? {
-          key: 'employees',
-          href: '/employees',
-          label: dict.nav.employees,
-          icon: Users,
-          active: matchesPath(pathname, '/employees'),
-        }
-      : {
-          key: 'plans',
-          href: '/plans',
-          label: dict.nav.plans,
-          icon: Target,
-          active: matchesPath(pathname, '/plans'),
-        },
-    {
-      key: 'more',
-      label: dict.nav.more,
-      icon: LayoutGrid,
-      active: moreActive,
-    },
+    ...(isAdmin
+      ? [
+          {
+            key: 'employees',
+            href: '/employees',
+            label: dict.nav.employees,
+            icon: Users,
+            active: matchesPath(pathname, '/employees'),
+          },
+          {
+            key: 'more',
+            label: dict.nav.more,
+            icon: LayoutGrid,
+            active: moreActive,
+          },
+        ]
+      : [
+          {
+            key: 'profile',
+            href: '/profile',
+            label: dict.nav.profile,
+            icon: UserCircle,
+            active: matchesPath(pathname, '/profile'),
+          },
+        ]),
   ];
 
   return (
@@ -520,7 +558,7 @@ function MobileSheet({
     void updateThemeAction({ theme: value });
   };
 
-  const sections: Array<NavItem['section']> = ['main', 'manage', 'system'];
+  const sections = NAV_SECTIONS;
   const locales: Array<{ value: Locale; label: string }> = [
     { value: 'uz', label: 'UZ' },
     { value: 'ru', label: 'RU' },
@@ -564,7 +602,7 @@ function MobileSheet({
           </button>
         </div>
 
-        <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-4">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {sections.map((section) => {
             const items = visibleItems.filter((item) => item.section === section);
             if (items.length === 0) return null;
@@ -573,7 +611,7 @@ function MobileSheet({
                 <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
                   {dict.nav[SECTION_LABEL[section]]}
                 </p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
                   {items.map((item) => {
                     const active = matchesPath(pathname, item.href);
                     return (
@@ -597,7 +635,9 @@ function MobileSheet({
                         >
                           <item.icon className="size-[18px]" aria-hidden />
                         </span>
-                        <span className="min-w-0 flex-1 truncate">{dict.nav[item.labelKey]}</span>
+                        <span className="min-w-0 flex-1 text-xs leading-[1.15] font-semibold sm:text-[13px]">
+                          {navLabel(item, dict, user.role)}
+                        </span>
                         {item.href === '/notifications' && unread > 0 && (
                           <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
                             {unread > 99 ? '99+' : unread}

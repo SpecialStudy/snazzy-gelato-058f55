@@ -59,7 +59,9 @@ export function StatCard({
       <p className="relative mt-2.5 text-[1.7rem] leading-none font-bold tracking-[-0.04em] tabular-nums sm:mt-3 sm:text-[2rem]">
         {value}
       </p>
-      {hint && <p className="relative mt-2 truncate text-xs text-muted">{hint}</p>}
+      {hint && (
+        <p className="relative mt-2 line-clamp-2 text-xs leading-snug text-muted">{hint}</p>
+      )}
     </div>
   );
 }

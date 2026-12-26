@@ -11,6 +11,7 @@ import {
   MapPin,
   Paperclip,
   User as UserIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { requireAuth } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
@@ -51,6 +52,26 @@ const SUBMISSION_TONE: Record<TaskSubmission['status'], 'warning' | 'success' | 
   approved: 'success',
   rejected: 'danger',
 };
+
+function MetaItem({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+      <div className="min-w-0">
+        <p className="text-[11px] text-muted">{label}</p>
+        <p className="text-[13px] leading-snug font-medium break-words">{value}</p>
+      </div>
+    </div>
+  );
+}
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireAuth();
@@ -126,6 +147,8 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     list.push(attachment);
     attachmentsBySubmission.set(key, list);
   }
+  // Task-level attachments (uploaded with the task by the manager, not tied to a submission).
+  const taskAttachments = attachmentsBySubmission.get('none') ?? [];
 
   const deadlinePassed = isTaskOverdue(task);
 
@@ -162,6 +185,20 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           {t('tasks.dueIn', { when: formatRelative(task.deadline, locale) })}
         </span>
       </div>
+
+      {/* Mobile meta summary — the desktop sidebar is below the workflow on small screens */}
+      <Card className="mb-4 xl:hidden">
+        <CardContent className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 text-sm">
+          <MetaItem icon={MapPin} label={t('tasks.storeLabel')} value={store?.name ?? '—'} />
+          <MetaItem icon={UserIcon} label={t('tasks.assignee')} value={assigneeName} />
+          <MetaItem
+            icon={CalendarClock}
+            label={t('tasks.deadline')}
+            value={formatDateTime(task.deadline, locale, timezone)}
+          />
+          <MetaItem icon={UserIcon} label={t('tasks.createdBy')} value={creatorName} />
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
@@ -244,18 +281,55 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
             </CardContent>
           </Card>
 
-          {/* Description */}
+          {/* Description / instructions */}
           <Card>
             <CardHeader>
               <div>
                 <CardTitle>{t('tasks.description')}</CardTitle>
+                <CardDescription>{t('tasks.instructions')}</CardDescription>
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               {task.description ? (
                 <p className="text-sm leading-relaxed whitespace-pre-wrap">{task.description}</p>
               ) : (
                 <p className="text-sm text-muted">{t('common.notAvailable')}</p>
+              )}
+
+              {taskAttachments.length > 0 && (
+                <div className="rounded-xl border border-border bg-surface-2 p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Paperclip className="size-3.5 shrink-0 text-muted" aria-hidden />
+                    {t('tasks.managerAttachments')}
+                  </p>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {taskAttachments.map((file) => {
+                      const url = urlMap[file.storage_path];
+                      return (
+                        <li key={file.id} className="min-w-0 max-w-full">
+                          {url ? (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex max-w-60 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-primary transition hover:border-primary/40"
+                            >
+                              <Paperclip className="size-3.5 shrink-0" aria-hidden />
+                              <span className="truncate">
+                                {file.file_name ?? t('tasks.download')}
+                              </span>
+                            </a>
+                          ) : (
+                            <span className="inline-flex max-w-60 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-muted">
+                              <Paperclip className="size-3.5 shrink-0" aria-hidden />
+                              {file.file_name ?? t('common.notAvailable')}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -335,9 +409,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                           </p>
                         )}
                         {submission.review_comment && (
-                          <p className="mt-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm whitespace-pre-wrap">
-                            {submission.review_comment}
-                          </p>
+                          <div className="mt-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
+                            <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                              {t('tasks.managerFeedback')}
+                            </p>
+                            <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap">
+                              {submission.review_comment}
+                            </p>
+                          </div>
                         )}
                       </li>
                     );

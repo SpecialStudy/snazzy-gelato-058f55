@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useForm } from 'react-hook-form';
@@ -584,7 +584,7 @@ export function SettingsView({
   );
 }
 
-export function ProfileView({ profile }: { profile: Profile }) {
+export function ProfileView({ profile, quickLinks }: { profile: Profile; quickLinks?: ReactNode }) {
   const { t } = useI18n();
   return (
     <div>
@@ -614,6 +614,7 @@ export function ProfileView({ profile }: { profile: Profile }) {
           </div>
         </CardContent>
       </Card>
+      {quickLinks}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <ProfileInfoCard profile={profile} />

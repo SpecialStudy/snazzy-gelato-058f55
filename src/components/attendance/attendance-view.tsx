@@ -36,8 +36,10 @@ import {
   Textarea,
 } from '@/components/ui/primitives';
 import { checkInAction, checkOutAction } from '@/actions/attendance';
+import { distanceMetres, isWithinGeofence } from '@/lib/domain';
 import { formatDate, formatDuration, formatTime } from '@/lib/format';
 import type { Locale } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 export interface AttendanceStoreOption {
   id: string;
@@ -146,7 +148,6 @@ function PhotoField({
         id={id}
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        capture="user"
         className="sr-only"
         disabled={disabled}
         onChange={(event) => onChange(event.target.files?.[0] ?? null)}
@@ -176,6 +177,7 @@ export function AttendanceView({
   const [position, setPosition] = useState<GeoPosition | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [permission, setPermission] = useState<'unknown' | 'prompt' | 'granted' | 'denied'>('unknown');
   const [notes, setNotes] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -192,8 +194,46 @@ export function AttendanceView({
   const selectedStore = stores.find((s) => s.id === storeId) ?? null;
   const geofenceOn = Boolean(selectedStore && selectedStore.latitude !== null && selectedStore.longitude !== null);
 
+  const distanceToStore =
+    position && selectedStore && selectedStore.latitude !== null && selectedStore.longitude !== null
+      ? distanceMetres(position.lat, position.lng, selectedStore.latitude, selectedStore.longitude)
+      : null;
+  const insideGeofence =
+    distanceToStore !== null && selectedStore
+      ? isWithinGeofence(distanceToStore, selectedStore.geofenceRadius)
+      : null;
+
+  // Read the browser's geolocation permission state when the Permissions API
+  // is available so the UI can explain the current state before a request.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+    if (!('permissions' in navigator)) return;
+    let cancelled = false;
+    let status: PermissionStatus | null = null;
+    const sync = () => {
+      if (cancelled || !status) return;
+      setPermission(status.state === 'granted' || status.state === 'denied' ? status.state : 'prompt');
+    };
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((result) => {
+        if (cancelled) return;
+        status = result;
+        sync();
+        result.onchange = sync;
+      })
+      .catch(() => {
+        /* Permissions API not available — state stays unknown */
+      });
+    return () => {
+      cancelled = true;
+      if (status) status.onchange = null;
+    };
+  }, []);
+
   const locate = (): Promise<GeoPosition | null> => {
     setGeoError(null);
+    setPosition(null);
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setGeoError(t('attendance.locationError'));
       return Promise.resolve(null);
@@ -208,11 +248,13 @@ export function AttendanceView({
             accuracy: Math.round(pos.coords.accuracy),
           };
           setPosition(next);
+          setPermission('granted');
           setLocating(false);
           resolve(next);
         },
         (err) => {
           setLocating(false);
+          if (err.code === err.PERMISSION_DENIED) setPermission('denied');
           setGeoError(
             err.code === err.PERMISSION_DENIED
               ? t('attendance.locationDenied')
@@ -398,7 +440,7 @@ export function AttendanceView({
             <CardHeader>
               <div>
                 <CardTitle>{t('attendance.checkOutTitle')}</CardTitle>
-                <CardDescription>{t('attendance.checkInHint')}</CardDescription>
+                <CardDescription>{t('attendance.checkOutHint')}</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -422,6 +464,7 @@ export function AttendanceView({
                 {outPending ? t('attendance.checkingOut') : t('attendance.checkOut')}
               </Button>
               <p className="text-xs leading-relaxed text-muted">{t('attendance.cameraNote')}</p>
+              <p className="text-xs leading-relaxed text-muted">{t('attendance.checkOutLocationNote')}</p>
             </CardContent>
           </Card>
         </div>
@@ -457,13 +500,56 @@ export function AttendanceView({
                   </Select>
                 </Field>
 
-                <div className="space-y-2 rounded-xl border border-border bg-surface-2 p-3.5">
-                  <p className="flex items-center gap-1.5 text-xs text-muted">
-                    <MapPin className="size-3.5 shrink-0" aria-hidden />
-                    {geofenceOn
-                      ? t('attendance.geofenceRadius', { radius: selectedStore?.geofenceRadius ?? 0 })
-                      : t('attendance.locationHint')}
-                  </p>
+                <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3.5">
+                  <div className="flex items-start gap-1.5">
+                    <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-xs font-semibold text-foreground">
+                        {geofenceOn
+                          ? t('attendance.geofenceRadius', {
+                              radius: selectedStore?.geofenceRadius ?? 0,
+                            })
+                          : t('attendance.location')}
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-muted">
+                        {geofenceOn
+                          ? t('attendance.httpsNote')
+                          : t('attendance.geofenceOffHint')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {permission !== 'unknown' && (
+                    <p
+                      className={cn(
+                        'flex items-center gap-1.5 text-[11px] font-medium',
+                        permission === 'granted'
+                          ? 'text-success'
+                          : permission === 'denied'
+                            ? 'text-danger'
+                            : 'text-muted',
+                      )}
+                      role="status"
+                    >
+                      <span
+                        className={cn(
+                          'size-1.5 shrink-0 rounded-full',
+                          permission === 'granted'
+                            ? 'bg-success'
+                            : permission === 'denied'
+                              ? 'bg-danger'
+                              : 'bg-muted',
+                        )}
+                        aria-hidden
+                      />
+                      {permission === 'granted'
+                        ? t('attendance.permissionGranted')
+                        : permission === 'denied'
+                          ? t('attendance.permissionDenied')
+                          : t('attendance.permissionPrompt')}
+                    </p>
+                  )}
+
                   <Button
                     type="button"
                     size="sm"
@@ -475,20 +561,43 @@ export function AttendanceView({
                     <LocateFixed className="size-3.5" aria-hidden />
                     {locating ? t('attendance.gettingLocation') : t('attendance.captureLocation')}
                   </Button>
+
                   {position ? (
-                    <p className="text-xs text-success">
-                      {position.lat.toFixed(5)}, {position.lng.toFixed(5)} ·{' '}
-                      {t('attendance.gpsAccuracy', { accuracy: position.accuracy })}
-                    </p>
+                    <div className="space-y-1">
+                      <p className="text-xs text-success">
+                        {position.lat.toFixed(5)}, {position.lng.toFixed(5)} ·{' '}
+                        {t('attendance.gpsAccuracy', { accuracy: position.accuracy })}
+                      </p>
+                      {distanceToStore !== null && selectedStore ? (
+                        <p
+                          className={cn(
+                            'text-xs leading-relaxed',
+                            insideGeofence ? 'text-success' : 'text-danger',
+                          )}
+                        >
+                          {insideGeofence
+                            ? t('attendance.distanceInside', {
+                                distance: Math.round(distanceToStore),
+                              })
+                            : t('attendance.distanceOutside', {
+                                distance: Math.round(distanceToStore),
+                                radius: selectedStore.geofenceRadius,
+                              })}
+                        </p>
+                      ) : (
+                        <p className="text-xs leading-relaxed text-muted">
+                          {t('attendance.geofenceOffHint')}
+                        </p>
+                      )}
+                    </div>
                   ) : geoError ? (
-                    <p className="text-xs text-danger" role="alert">
+                    <p className="text-xs leading-relaxed text-danger" role="alert">
                       {geoError}
                     </p>
                   ) : (
-                    <p className="text-xs text-muted">{t('attendance.locationHint')}</p>
-                  )}
-                  {geofenceOn && (
-                    <p className="text-xs text-muted">{t('attendance.httpsNote')}</p>
+                    <p className="text-xs leading-relaxed text-muted">
+                      {locating ? t('attendance.gettingLocation') : t('attendance.locationIdle')}
+                    </p>
                   )}
                 </div>
 
@@ -615,8 +724,99 @@ export function AttendanceView({
                 </Button>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
+              {filteredHistory.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted">{t('common.noData')}</p>
+              ) : (
+                <>
+                  {/* Mobile: history cards (no horizontal scroll) */}
+                  <ul className="grid gap-3 md:hidden">
+                    {filteredHistory.map((row) => (
+                      <li
+                        key={row.id}
+                        className="rounded-2xl border border-border bg-surface-2 p-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold">
+                              {formatDate(`${row.workDate}T12:00:00Z`, locale, row.timezone)}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs text-muted">
+                              {row.employeeName} · {row.storeName}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                            {row.isLate && <Badge tone="warning">{t('attendance.late')}</Badge>}
+                            {row.isEarlyLeave && (
+                              <Badge tone="warning">{t('attendance.earlyLeave')}</Badge>
+                            )}
+                            {!row.isLate && !row.isEarlyLeave && (
+                              <Badge tone="success">{t('attendance.onTime')}</Badge>
+                            )}
+                          </div>
+                        </div>
+                        <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                          <div className="min-w-0 rounded-xl bg-surface p-2.5">
+                            <dt className="text-[10px] tracking-wide text-muted uppercase">
+                              {t('attendance.checkIn')}
+                            </dt>
+                            <dd className="mt-0.5 font-semibold">
+                              {formatTime(row.checkInTime, locale, row.timezone)}
+                            </dd>
+                          </div>
+                          <div className="min-w-0 rounded-xl bg-surface p-2.5">
+                            <dt className="text-[10px] tracking-wide text-muted uppercase">
+                              {t('attendance.checkOut')}
+                            </dt>
+                            <dd className="mt-0.5 font-semibold">
+                              {row.checkOutTime
+                                ? formatTime(row.checkOutTime, locale, row.timezone)
+                                : t('attendance.notCheckedOut')}
+                            </dd>
+                          </div>
+                          <div className="min-w-0 rounded-xl bg-surface p-2.5">
+                            <dt className="text-[10px] tracking-wide text-muted uppercase">
+                              {t('attendance.worked')}
+                            </dt>
+                            <dd className="mt-0.5 font-semibold">
+                              {row.workedMinutes !== null
+                                ? formatDuration(row.workedMinutes)
+                                : '—'}
+                            </dd>
+                          </div>
+                        </dl>
+                        {(row.checkInPhotoUrl || row.checkOutPhotoUrl) && (
+                          <div className="mt-2.5 flex flex-wrap gap-2">
+                            {row.checkInPhotoUrl && (
+                              <a
+                                href={row.checkInPhotoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-primary"
+                              >
+                                <ImageIcon className="size-3.5" aria-hidden />
+                                {t('attendance.checkIn')}
+                              </a>
+                            )}
+                            {row.checkOutPhotoUrl && (
+                              <a
+                                href={row.checkOutPhotoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-primary"
+                              >
+                                <ImageIcon className="size-3.5" aria-hidden />
+                                {t('attendance.checkOut')}
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Desktop: table */}
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full min-w-[640px] text-sm">
                   <thead className="text-left text-xs text-muted">
                     <tr>
                       <th className="pb-2 pr-3 font-medium">{t('attendance.date')}</th>
@@ -693,11 +893,10 @@ export function AttendanceView({
                       </tr>
                     ))}
                   </tbody>
-                </table>
-                {filteredHistory.length === 0 && (
-                  <p className="py-8 text-center text-sm text-muted">{t('common.noData')}</p>
-                )}
-              </div>
+                    </table>
+                  </div>
+                </>
+              )}
             </>
           )}
         </CardContent>

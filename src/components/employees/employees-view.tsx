@@ -6,11 +6,14 @@ import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import {
   KeyRound,
+  ListChecks,
   Mail,
   Pencil,
+  Phone,
   Search,
   Store as StoreIcon,
   UserPlus,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useI18n } from '@/components/i18n-provider';
@@ -18,6 +21,7 @@ import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
 import { Badge } from '@/components/ui/badge';
 import {
+  Avatar,
   Button,
   Card,
   CardContent,
@@ -106,46 +110,53 @@ export function EmployeesView({
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-52 flex-1 sm:max-w-xs">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-            aria-hidden
-          />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('employees.searchPlaceholder')}
-            className="pl-9"
-            aria-label={t('common.search')}
-          />
+      <div className="mb-4 space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              aria-hidden
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('employees.searchPlaceholder')}
+              className="pl-9"
+              aria-label={t('common.search')}
+            />
+          </div>
+          <span className="hidden shrink-0 text-xs text-muted sm:inline">
+            {t('common.showing', { count: filtered.length })}
+          </span>
         </div>
-        <Select
-          value={roleFilter}
-          onChange={(event) => setRoleFilter(event.target.value as 'all' | UserRole)}
-          aria-label={t('employees.filterRole')}
-          className="w-auto min-w-36"
-        >
-          <option value="all">{t('common.all')}</option>
-          <option value="employee">{t('roles.employee')}</option>
-          <option value="store_admin">{t('roles.store_admin')}</option>
-        </Select>
-        <Select
-          value={storeFilter}
-          onChange={(event) => setStoreFilter(event.target.value)}
-          aria-label={t('common.store')}
-          className="w-auto min-w-40"
-        >
-          <option value="all">{t('dashboard.allStores')}</option>
-          {stores.map((store) => (
-            <option key={store.id} value={store.id}>
-              {store.name}
-            </option>
-          ))}
-        </Select>
-        <span className="ml-auto text-xs text-muted">
-          {t('common.showing', { count: filtered.length })}
-        </span>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <Select
+            value={roleFilter}
+            onChange={(event) => setRoleFilter(event.target.value as 'all' | UserRole)}
+            aria-label={t('employees.filterRole')}
+            className="w-full min-w-0 px-2.5 pr-7 text-[13px] sm:w-auto sm:min-w-36 sm:px-3.5 sm:pr-9 sm:text-sm"
+          >
+            <option value="all">{t('common.all')}</option>
+            <option value="employee">{t('roles.employee')}</option>
+            <option value="store_admin">{t('roles.store_admin')}</option>
+          </Select>
+          <Select
+            value={storeFilter}
+            onChange={(event) => setStoreFilter(event.target.value)}
+            aria-label={t('common.store')}
+            className="w-full min-w-0 px-2.5 pr-7 text-[13px] sm:w-auto sm:min-w-40 sm:px-3.5 sm:pr-9 sm:text-sm"
+          >
+            <option value="all">{t('dashboard.allStores')}</option>
+            {stores.map((store) => (
+              <option key={store.id} value={store.id}>
+                {store.name}
+              </option>
+            ))}
+          </Select>
+          <span className="col-span-2 text-xs text-muted sm:hidden">
+            {t('common.showing', { count: filtered.length })}
+          </span>
+        </div>
       </div>
 
       {employees.length === 0 ? (
@@ -165,9 +176,92 @@ export function EmployeesView({
           <CardContent className="py-10 text-center text-sm text-muted">{t('common.noData')}</CardContent>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+        <>
+          {/* Mobile: employee cards (no horizontal table scroll) */}
+          <div className="grid gap-3 sm:hidden">
+            {filtered.map((employee) => (
+              <Card key={employee.id}>
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <Avatar name={employee.fullName} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <p className="truncate text-sm font-semibold">{employee.fullName}</p>
+                        {employee.id === currentUserId && (
+                          <span className="shrink-0 text-[10px] font-semibold text-muted uppercase">
+                            ({t('common.profile')})
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <Badge tone={employee.role === 'store_admin' ? 'primary' : 'neutral'}>
+                          {t(`roles.${employee.role}`)}
+                        </Badge>
+                        <Badge tone={employee.isActive ? 'success' : 'neutral'}>
+                          {employee.isActive ? t('common.active') : t('common.inactive')}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  <dl className="mt-3 space-y-1.5 text-xs">
+                    <div className="flex items-center gap-2 text-muted">
+                      <Mail className="size-3.5 shrink-0" aria-hidden />
+                      <dt className="sr-only">{t('common.email')}</dt>
+                      <dd className="min-w-0 truncate">{employee.email}</dd>
+                    </div>
+                    {employee.phone && (
+                      <div className="flex items-center gap-2 text-muted">
+                        <Phone className="size-3.5 shrink-0" aria-hidden />
+                        <dt className="sr-only">{t('common.phone')}</dt>
+                        <dd>{employee.phone}</dd>
+                      </div>
+                    )}
+                    <div className="flex items-start gap-2 text-muted">
+                      <StoreIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      <dt className="sr-only">{t('common.store')}</dt>
+                      <dd className="min-w-0 flex-1">
+                        {employee.storeNames.length > 0
+                          ? employee.storeNames.join(', ')
+                          : t('employees.unassigned')}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/70 pt-3">
+                    <Link
+                      href={`/employees/${employee.id}`}
+                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-primary-soft px-3 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <UserRound className="size-3.5 shrink-0" aria-hidden />
+                      {t('employees.viewProfile')}
+                    </Link>
+                    <Link
+                      href={`/tasks?assignee=${employee.id}`}
+                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold transition hover:border-primary/40"
+                    >
+                      <ListChecks className="size-3.5 shrink-0" aria-hidden />
+                      {t('employees.relatedTasks')}
+                    </Link>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditing(employee)}
+                      className="col-span-2 h-10"
+                    >
+                      <Pencil className="size-3.5" aria-hidden />
+                      {t('common.edit')}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <Card className="hidden overflow-hidden sm:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
               <thead className="bg-surface-2 text-left text-xs text-muted">
                 <tr>
                   <th className="px-4 py-3 font-medium sm:px-5">{t('common.name')}</th>
@@ -244,7 +338,8 @@ export function EmployeesView({
               </tbody>
             </table>
           </div>
-        </Card>
+          </Card>
+        </>
       )}
 
       {createOpen && (

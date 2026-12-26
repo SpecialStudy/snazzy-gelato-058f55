@@ -8,6 +8,7 @@ import type {
   Profile,
   Store,
   Task,
+  TaskPriority,
   TaskStatus,
   TaskSubmission,
 } from '@/lib/types';
@@ -15,6 +16,7 @@ import {
   TASK_STATUSES,
   addDaysToDate,
   dateInTimeZone,
+  isEarlyLeave,
   isLateCheckIn,
   isTaskOpen,
   isTaskOverdue,
@@ -22,6 +24,45 @@ import {
   normalizeTimeZone,
   periodRange,
 } from '@/lib/domain';
+
+export interface DashboardTaskItem {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  deadline: string;
+  storeName: string;
+  assigneeName: string;
+  timezone: string;
+}
+
+export interface DashboardWorkingItem {
+  attendanceId: string;
+  employeeName: string;
+  storeName: string;
+  checkInTime: string;
+  timezone: string;
+  isLate: boolean;
+}
+
+export interface DashboardExceptionItem {
+  attendanceId: string;
+  employeeName: string;
+  storeName: string;
+  checkInTime: string;
+  checkOutTime: string | null;
+  timezone: string;
+  isLate: boolean;
+  isEarlyLeave: boolean;
+}
+
+export interface DashboardNotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  link: string | null;
+}
 
 export interface DashboardData {
   period: { type: PeriodType; from: string; to: string };
@@ -54,12 +95,28 @@ export interface DashboardData {
     timezone: string;
   } | null;
   statusCounts: Record<TaskStatus, number>;
+  /** Task status breakdown for tasks whose deadline falls in the selected period. */
+  periodStatusCounts: Record<TaskStatus, number>;
   taskTrend: Array<{ date: string; completed: number; assigned: number }>;
   attendanceTrend: Array<{ date: string; present: number; late: number }>;
   storeComparison: Array<{ storeId: string; name: string; score: number; completed: number; overdue: number }>;
   ranking: Array<{ id: string; name: string; storeName: string; score: number; completed: number; overdue: number }>;
   upcoming: Array<{ id: string; title: string; deadline: string; priority: Task['priority']; assigneeName: string; storeName: string }>;
   pending: Array<{ submissionId: string; taskId: string; taskTitle: string; employeeName: string; submittedAt: string }>;
+  /** Open tasks (scoped to the caller for employees) whose deadline falls today. */
+  todayTasks: DashboardTaskItem[];
+  /** Open tasks past their deadline. */
+  overdueList: DashboardTaskItem[];
+  /** Approved tasks whose completion date is today. */
+  completedToday: number;
+  /** Approved vs open task progress for the caller's scope. */
+  progress: { completed: number; open: number; percent: number | null };
+  /** Employees currently on shift (checked in today, not checked out yet). */
+  workingNow: DashboardWorkingItem[];
+  /** Today's attendance rows with a late check-in or an early check-out. */
+  attendanceExceptions: DashboardExceptionItem[];
+  /** Latest unread notifications for the signed-in user. */
+  notifications: DashboardNotificationItem[];
 }
 
 function reliability(completed: number, overdue: number): number {
@@ -97,20 +154,36 @@ export async function getDashboardData(
   }
   const calendarType: PeriodType = type === 'custom' ? 'monthly' : type;
 
-  const [storesRes, profilesRes, plansRes, settingsRes] = await Promise.all([
+  const [storesRes, profilesRes, plansRes, settingsRes, notificationsRes] = await Promise.all([
     supabase.from('stores').select('*'),
     supabase.from('profiles').select('id, full_name, role, is_active'),
     supabase.from('plans').select('id, store_id, start_date, end_date'),
     supabase.from('system_settings').select('late_grace_minutes').eq('id', true).maybeSingle(),
+    supabase
+      .from('notifications')
+      .select('id, title, message, link, created_at')
+      .eq('user_id', ctx.userId)
+      .eq('is_read', false)
+      .order('created_at', { ascending: false })
+      .limit(3),
   ]);
 
   for (const [label, res] of [
     ['stores', storesRes],
     ['profiles', profilesRes],
     ['plans', plansRes],
+    ['notifications', notificationsRes],
   ] as const) {
     logIfError(label, res.error);
   }
+
+  const notifications = (notificationsRes.data ?? []) as Array<{
+    id: string;
+    title: string;
+    message: string;
+    link: string | null;
+    created_at: string;
+  }>;
 
   const stores = (storesRes.data ?? []) as Store[];
   const profiles = (profilesRes.data ?? []) as Array<Pick<Profile, 'id' | 'full_name' | 'role' | 'is_active'>>;
@@ -173,11 +246,20 @@ export async function getDashboardData(
   // ---- Derived task status (display-overdue when open & past deadline) ----
   const nowMs = now.getTime();
   const statusCounts = Object.fromEntries(TASK_STATUSES.map((s) => [s, 0])) as Record<TaskStatus, number>;
+  const periodStatusCounts = Object.fromEntries(TASK_STATUSES.map((s) => [s, 0])) as Record<
+    TaskStatus,
+    number
+  >;
   const derivedStatus = new Map<string, TaskStatus>();
   for (const task of tasks) {
     const status: TaskStatus = isTaskOverdue(task, now) ? 'overdue' : task.status;
     derivedStatus.set(task.id, status);
     statusCounts[status] += 1;
+    const range = rangeForStore(task.store_id);
+    const deadlineDate = dateForTimestamp(task.store_id, task.deadline);
+    if (deadlineDate >= range.from && deadlineDate <= range.to) {
+      periodStatusCounts[status] += 1;
+    }
   }
 
   const openTasks = tasks.filter((task) => isTaskOpen(derivedStatus.get(task.id)!)).length;
@@ -309,12 +391,18 @@ export async function getDashboardData(
   const avgScore =
     scored.length > 0 ? Math.round(scored.reduce((sum, r) => sum + r.score, 0) / scored.length) : null;
 
-  // ---- Store comparison ----
+  // ---- Store comparison (same period window as the ranking) ----
   const perStore = new Map<string, { completed: number; overdue: number }>();
   for (const task of tasks) {
     const entry = perStore.get(task.store_id) ?? { completed: 0, overdue: 0 };
-    if (task.status === 'approved') entry.completed += 1;
-    else if (derivedStatus.get(task.id) === 'overdue') entry.overdue += 1;
+    const range = rangeForStore(task.store_id);
+    if (task.status === 'approved' && task.completed_at) {
+      const d = dateForTimestamp(task.store_id, task.completed_at);
+      if (d >= range.from && d <= range.to) entry.completed += 1;
+    } else if (derivedStatus.get(task.id) === 'overdue') {
+      const d = dateForTimestamp(task.store_id, task.deadline);
+      if (d >= range.from && d <= range.to) entry.overdue += 1;
+    }
     perStore.set(task.store_id, entry);
   }
   const storeComparison = stores
@@ -334,6 +422,7 @@ export async function getDashboardData(
   // ---- Lists ----
   const upcoming = tasks
     .filter((task) => {
+      if (ctx.role === 'employee' && task.assigned_to !== ctx.userId) return false;
       const status = derivedStatus.get(task.id)!;
       return isTaskOpen(status) && status !== 'overdue' && new Date(task.deadline).getTime() >= nowMs;
     })
@@ -368,6 +457,89 @@ export async function getDashboardData(
     return plan.start_date <= day && plan.end_date >= day;
   }).length;
 
+  // ---- Today's task lists (employees only ever see their own tasks) ----
+  const scopedTasks =
+    ctx.role === 'employee' ? tasks.filter((task) => task.assigned_to === ctx.userId) : tasks;
+  const toTaskItem = (task: Task): DashboardTaskItem => ({
+    id: task.id,
+    title: task.title,
+    status: derivedStatus.get(task.id)!,
+    priority: task.priority,
+    deadline: task.deadline,
+    storeName: storeById.get(task.store_id)?.name ?? '—',
+    assigneeName: profileById.get(task.assigned_to)?.full_name ?? '—',
+    timezone: timezoneOf(task.store_id),
+  });
+
+  const todayTasks = scopedTasks
+    .filter((task) => {
+      const effective = derivedStatus.get(task.id)!;
+      return (
+        isTaskOpen(effective) &&
+        dateForTimestamp(task.store_id, task.deadline) === todayForStore(task.store_id)
+      );
+    })
+    .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
+    .slice(0, 6)
+    .map(toTaskItem);
+
+  const overdueList = scopedTasks
+    .filter((task) => derivedStatus.get(task.id) === 'overdue')
+    .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
+    .slice(0, 6)
+    .map(toTaskItem);
+
+  const completedToday = scopedTasks.filter(
+    (task) =>
+      task.status === 'approved' &&
+      task.completed_at &&
+      dateForTimestamp(task.store_id, task.completed_at) === todayForStore(task.store_id),
+  ).length;
+
+  const progressCompleted = scopedTasks.filter((task) => task.status === 'approved').length;
+  const progressOpen = scopedTasks.filter((task) => isTaskOpen(derivedStatus.get(task.id)!)).length;
+  const progressTotal = progressCompleted + progressOpen;
+  const progress =
+    progressTotal > 0
+      ? {
+          completed: progressCompleted,
+          open: progressOpen,
+          percent: Math.round((progressCompleted / progressTotal) * 100),
+        }
+      : { completed: 0, open: 0, percent: null };
+
+  // ---- Today's attendance lists ----
+  const storeWorkEnd = (storeId: string) => storeById.get(storeId)?.work_end_time ?? '18:00:00';
+  const attendanceEarly = (row: Attendance) =>
+    isEarlyLeave(row.check_out_time, storeWorkEnd(row.store_id), timezoneOf(row.store_id));
+
+  const workingNow = todayRows
+    .filter((row) => row.check_out_time === null)
+    .sort((a, b) => new Date(a.check_in_time).getTime() - new Date(b.check_in_time).getTime())
+    .slice(0, 8)
+    .map((row) => ({
+      attendanceId: row.id,
+      employeeName: profileById.get(row.employee_id)?.full_name ?? '—',
+      storeName: storeById.get(row.store_id)?.name ?? '—',
+      checkInTime: row.check_in_time,
+      timezone: timezoneOf(row.store_id),
+      isLate: attendanceLate(row),
+    }));
+
+  const attendanceExceptions = todayRows
+    .filter((row) => attendanceLate(row) || attendanceEarly(row))
+    .slice(0, 8)
+    .map((row) => ({
+      attendanceId: row.id,
+      employeeName: profileById.get(row.employee_id)?.full_name ?? '—',
+      storeName: storeById.get(row.store_id)?.name ?? '—',
+      checkInTime: row.check_in_time,
+      checkOutTime: row.check_out_time,
+      timezone: timezoneOf(row.store_id),
+      isLate: attendanceLate(row),
+      isEarlyLeave: attendanceEarly(row),
+    }));
+
   return {
     period: { type, from: primaryRange.from, to: primaryRange.to },
     today,
@@ -394,11 +566,25 @@ export async function getDashboardData(
     },
     todayShift,
     statusCounts,
+    periodStatusCounts,
     taskTrend,
     attendanceTrend,
     storeComparison,
     ranking,
     upcoming,
     pending,
+    todayTasks,
+    overdueList,
+    completedToday,
+    progress,
+    workingNow,
+    attendanceExceptions,
+    notifications: notifications.map((n) => ({
+      id: n.id,
+      title: n.title,
+      message: n.message,
+      createdAt: n.created_at,
+      link: n.link,
+    })),
   };
 }
