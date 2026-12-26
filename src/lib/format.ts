@@ -93,6 +93,29 @@ export function formatDate(
   }).format(d);
 }
 
+/** Compact day + short month used by date-block cards. */
+export function formatDayMonth(
+  value: string | Date | null | undefined,
+  locale: Locale,
+  timeZone = DEFAULT_TIMEZONE,
+): { day: string; month: string } {
+  const d = safeDate(value);
+  if (!d) return { day: '—', month: '' };
+  const tz = normalizeTimeZone(timeZone);
+  if (locale === 'uz') {
+    const p = zonedParts(d, tz);
+    return { day: p.day, month: UZ_MONTHS_SHORT[Number(p.month) - 1] ?? p.month };
+  }
+  const parts = new Intl.DateTimeFormat(intlLocale(locale), {
+    day: '2-digit',
+    month: 'short',
+    timeZone: tz,
+  }).formatToParts(d);
+  const day = parts.find((part) => part.type === 'day')?.value ?? '—';
+  const month = (parts.find((part) => part.type === 'month')?.value ?? '').replace(/\.$/, '');
+  return { day, month };
+}
+
 export function formatDateTime(
   value: string | Date | null | undefined,
   locale: Locale,

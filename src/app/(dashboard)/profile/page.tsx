@@ -41,21 +41,21 @@ export default async function ProfilePage() {
 
   const quickLinks = (
     <Card className="mb-4">
-      <CardContent className="p-3 sm:p-4">
-        <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
+      <CardContent className="p-3 sm:p-5">
+        <p className="px-1.5 pb-2.5 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
           {t('nav.sectionInsights')} · {t('nav.sectionSystem')}
         </p>
-        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="native-tap flex min-w-0 items-center gap-2 rounded-xl border border-border bg-surface-2 px-2.5 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/50"
+              className="native-tap group flex min-w-0 items-center gap-2.5 rounded-full border border-border bg-surface-2 py-2 pr-3 pl-2 text-[13px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary-soft/60"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 <link.icon className="size-4" aria-hidden />
               </span>
-              <span className="min-w-0 flex-1 text-xs leading-[1.15] font-semibold sm:text-[13px]">
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold sm:text-[13px]">
                 {link.label}
               </span>
               <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden />
@@ -64,7 +64,7 @@ export default async function ProfilePage() {
         </div>
         <SignOutButton
           userId={ctx.userId}
-          className="native-tap mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-sm font-semibold text-danger transition-colors hover:bg-danger/15 disabled:opacity-60"
+          className="native-tap mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-danger-soft text-sm font-semibold text-danger transition-colors hover:bg-danger/15 disabled:opacity-60"
         >
           <LogOut className="size-4" aria-hidden />
           {t('common.logout')}

@@ -3,6 +3,7 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDayMonth,
   formatNumber,
   formatPercent,
   formatRelative,
@@ -16,6 +17,10 @@ describe('Uzbek formatting is deterministic across runtimes', () => {
     expect(formatDate(instant, 'uz')).toBe('20-dek, 2026');
     expect(formatTime(instant, 'uz')).toBe('15:43');
     expect(formatDateTime(instant, 'uz')).toBe('20-dek, 2026, 15:43');
+    expect(formatDayMonth(instant, 'uz')).toEqual({ day: '20', month: 'dek' });
+    expect(formatDayMonth(instant, 'en')).toEqual({ day: '20', month: 'Dec' });
+    expect(formatDayMonth(instant, 'ru')).toEqual({ day: '20', month: 'дек' });
+    expect(formatDayMonth(null, 'uz')).toEqual({ day: '—', month: '' });
   });
 
   it('formats numbers, currency and percentages', () => {

@@ -63,11 +63,13 @@ function MetaItem({
   value: string;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-2">
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+    <div className="flex min-w-0 items-start gap-2.5">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+        <Icon className="size-4" aria-hidden />
+      </span>
       <div className="min-w-0">
-        <p className="text-[11px] text-muted">{label}</p>
-        <p className="text-[13px] leading-snug font-medium break-words">{value}</p>
+        <p className="text-[11px] font-medium text-muted">{label}</p>
+        <p className="text-[13px] leading-snug font-semibold break-words">{value}</p>
       </div>
     </div>
   );
@@ -156,7 +158,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     <div>
       <Link
         href="/tasks"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+        className="mb-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-muted shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04)] transition hover:border-primary/40 hover:text-primary"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         {t('tasks.backToList')}
@@ -200,7 +202,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           {/* Workflow */}
           <Card>
@@ -220,7 +222,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               {isAssignee ? (
                 <TaskWorkflow taskId={task.id} status={status} isAssignee={isAssignee} />
               ) : pendingSubmission && manages ? (
-                <div className="rounded-xl border border-warning/30 bg-warning-soft/60 p-4">
+                <div className="rounded-[20px] border border-warning/30 bg-warning-soft/60 p-4">
                   <p className="text-sm font-medium text-warning">{t('tasks.pendingReview')}</p>
                   <p className="mt-1 text-xs text-muted">
                     {assigneeName} · {formatDateTime(pendingSubmission.submitted_at, locale, timezone)}
@@ -297,7 +299,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               )}
 
               {taskAttachments.length > 0 && (
-                <div className="rounded-xl border border-border bg-surface-2 p-3">
+                <div className="rounded-[20px] border border-border bg-surface-2 p-3.5">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <Paperclip className="size-3.5 shrink-0 text-muted" aria-hidden />
                     {t('tasks.managerAttachments')}
@@ -312,7 +314,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                               href={url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex max-w-60 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-primary transition hover:border-primary/40"
+                              className="inline-flex max-w-60 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-primary transition hover:border-primary/40"
                             >
                               <Paperclip className="size-3.5 shrink-0" aria-hidden />
                               <span className="truncate">
@@ -320,7 +322,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                               </span>
                             </a>
                           ) : (
-                            <span className="inline-flex max-w-60 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-muted">
+                            <span className="inline-flex max-w-60 items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted">
                               <Paperclip className="size-3.5 shrink-0" aria-hidden />
                               {file.file_name ?? t('common.notAvailable')}
                             </span>
@@ -385,13 +387,13 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                                       href={url}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex max-w-60 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-primary transition hover:border-primary/40"
+                                      className="inline-flex max-w-60 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-primary transition hover:border-primary/40"
                                     >
                                       <Paperclip className="size-3.5 shrink-0" aria-hidden />
                                       <span className="truncate">{file.file_name ?? t('tasks.download')}</span>
                                     </a>
                                   ) : (
-                                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-muted">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-muted">
                                       <Paperclip className="size-3.5 shrink-0" aria-hidden />
                                       {file.file_name ?? t('common.notAvailable')}
                                     </span>
@@ -409,7 +411,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                           </p>
                         )}
                         {submission.review_comment && (
-                          <div className="mt-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
+                          <div className="mt-2.5 rounded-[18px] border border-border bg-surface-2 px-3.5 py-3">
                             <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">
                               {t('tasks.managerFeedback')}
                             </p>

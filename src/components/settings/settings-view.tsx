@@ -7,9 +7,7 @@ import { useForm } from 'react-hook-form';
 import { KeyRound, Palette, ShieldCheck, UserRound } from 'lucide-react';
 import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
-import { Badge } from '@/components/ui/badge';
 import {
-  Avatar,
   Button,
   Card,
   CardContent,
@@ -552,7 +550,7 @@ export function SettingsView({
   return (
     <div>
       <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <PreferencesCard profile={profile} />
           <ProfileInfoCard profile={profile} />
@@ -589,25 +587,29 @@ export function ProfileView({ profile, quickLinks }: { profile: Profile; quickLi
   return (
     <div>
       <PageHeader title={t('nav.profile')} description={t('settings.subtitle')} />
-      <Card className="mb-4">
-        <CardContent className="flex flex-wrap items-center gap-4">
-          <Avatar name={profile.full_name} size="lg" />
+      <Card className="bg-hero-mint mb-4 overflow-hidden border-0">
+        <CardContent className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+          <span
+            aria-hidden
+            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#0e2233] text-lg font-bold text-[#a8f5c0] shadow-[0_14px_28px_-16px_rgba(14,34,51,0.7)] ring-2 ring-white/60"
+          >
+            {profile.full_name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0]?.toUpperCase() ?? '')
+              .join('') || 'AD'}
+          </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold tracking-tight">{profile.full_name}</h2>
-              <Badge
-                tone={
-                  profile.role === 'super_admin'
-                    ? 'primary'
-                    : profile.role === 'store_admin'
-                      ? 'info'
-                      : 'neutral'
-                }
-              >
+              <h2 className="text-lg font-bold tracking-tight text-[#0e2233] sm:text-xl">
+                {profile.full_name}
+              </h2>
+              <span className="inline-flex rounded-full bg-[#0e2233] px-2.5 py-0.5 text-[10px] font-bold text-[#a8f5c0]">
                 {t(`roles.${profile.role}`)}
-              </Badge>
+              </span>
             </div>
-            <p className="mt-1 text-sm break-all text-muted">
+            <p className="mt-1 text-[13px] break-all text-[#0e2233]/75">
               {profile.email}
               {profile.phone ? ` · ${profile.phone}` : ''}
             </p>
@@ -615,7 +617,7 @@ export function ProfileView({ profile, quickLinks }: { profile: Profile; quickLi
         </CardContent>
       </Card>
       {quickLinks}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <ProfileInfoCard profile={profile} />
           <PreferencesCard profile={profile} />

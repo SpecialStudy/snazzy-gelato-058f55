@@ -20,6 +20,7 @@ import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { StatCard } from '@/components/ui/stat-card';
+import { DateBlock } from '@/components/ui/date-block';
 import {
   Button,
   Card,
@@ -112,12 +113,12 @@ function PhotoField({
   return (
     <Field label={label} htmlFor={id} hint={hint}>
       {preview ? (
-        <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-2 p-3">
+        <div className="flex items-center gap-3 rounded-[18px] border border-border bg-surface-2 p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={preview}
             alt={label}
-            className="size-16 rounded-lg border border-border object-cover"
+            className="size-16 rounded-[14px] border border-border object-cover"
           />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{photo?.name}</p>
@@ -137,7 +138,7 @@ function PhotoField({
       ) : (
         <label
           htmlFor={id}
-          className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface-2 px-4 py-3 text-sm font-medium transition hover:border-primary/50 hover:bg-primary-soft/30"
+          className="flex cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border-strong bg-surface-2 px-4 py-3 text-sm font-medium transition hover:border-primary/50 hover:bg-primary-soft/30"
         >
           <Camera className="size-4 text-muted" aria-hidden />
           {t('attendance.takeSelfie')}
@@ -401,7 +402,7 @@ export function AttendanceView({
           </CardContent>
         </Card>
       ) : checkedIn && todayRecord ? (
-        <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="border-warning/30">
             <CardHeader>
               <div>
@@ -425,7 +426,7 @@ export function AttendanceView({
                     href={todayRecord.checkInPhotoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-primary hover:border-primary/40"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-primary hover:border-primary/40"
                   >
                     <ImageIcon className="size-3.5" aria-hidden />
                     {t('attendance.viewSelfie')}
@@ -481,7 +482,7 @@ export function AttendanceView({
             </div>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <div className="space-y-4">
                 {error && <FormBanner variant="error">{error}</FormBanner>}
 
@@ -500,7 +501,7 @@ export function AttendanceView({
                   </Select>
                 </Field>
 
-                <div className="space-y-2.5 rounded-xl border border-border bg-surface-2 p-3.5">
+                <div className="space-y-2.5 rounded-[20px] border border-border bg-surface-2 p-3.5">
                   <div className="flex items-start gap-1.5">
                     <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden />
                     <div className="min-w-0 flex-1 space-y-0.5">
@@ -729,14 +730,20 @@ export function AttendanceView({
               ) : (
                 <>
                   {/* Mobile: history cards (no horizontal scroll) */}
-                  <ul className="grid gap-3 md:hidden">
+                  <ul className="grid grid-cols-1 gap-3 md:hidden">
                     {filteredHistory.map((row) => (
                       <li
                         key={row.id}
-                        className="rounded-2xl border border-border bg-surface-2 p-3.5"
+                        className="rounded-[22px] border border-border bg-surface-2 p-3.5"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
+                        <div className="flex items-start gap-3">
+                          <DateBlock
+                            value={`${row.workDate}T12:00:00Z`}
+                            locale={locale}
+                            timeZone={row.timezone}
+                            tone={row.isLate || row.isEarlyLeave ? 'danger' : 'primary'}
+                          />
+                          <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold">
                               {formatDate(`${row.workDate}T12:00:00Z`, locale, row.timezone)}
                             </p>
@@ -755,7 +762,7 @@ export function AttendanceView({
                           </div>
                         </div>
                         <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                          <div className="min-w-0 rounded-xl bg-surface p-2.5">
+                          <div className="min-w-0 rounded-[16px] bg-surface p-2.5">
                             <dt className="text-[10px] tracking-wide text-muted uppercase">
                               {t('attendance.checkIn')}
                             </dt>
@@ -763,7 +770,7 @@ export function AttendanceView({
                               {formatTime(row.checkInTime, locale, row.timezone)}
                             </dd>
                           </div>
-                          <div className="min-w-0 rounded-xl bg-surface p-2.5">
+                          <div className="min-w-0 rounded-[16px] bg-surface p-2.5">
                             <dt className="text-[10px] tracking-wide text-muted uppercase">
                               {t('attendance.checkOut')}
                             </dt>
@@ -773,7 +780,7 @@ export function AttendanceView({
                                 : t('attendance.notCheckedOut')}
                             </dd>
                           </div>
-                          <div className="min-w-0 rounded-xl bg-surface p-2.5">
+                          <div className="min-w-0 rounded-[16px] bg-surface p-2.5">
                             <dt className="text-[10px] tracking-wide text-muted uppercase">
                               {t('attendance.worked')}
                             </dt>
@@ -791,7 +798,7 @@ export function AttendanceView({
                                 href={row.checkInPhotoUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-primary"
+                                className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary"
                               >
                                 <ImageIcon className="size-3.5" aria-hidden />
                                 {t('attendance.checkIn')}
@@ -802,7 +809,7 @@ export function AttendanceView({
                                 href={row.checkOutPhotoUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-primary"
+                                className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-primary"
                               >
                                 <ImageIcon className="size-3.5" aria-hidden />
                                 {t('attendance.checkOut')}
@@ -868,7 +875,7 @@ export function AttendanceView({
                                 href={row.checkInPhotoUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary hover:bg-primary-soft"
                               >
                                 <ImageIcon className="size-3.5" aria-hidden />
                                 {t('attendance.checkIn')}
@@ -879,7 +886,7 @@ export function AttendanceView({
                                 href={row.checkOutPhotoUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-primary-soft"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-primary hover:bg-primary-soft"
                               >
                                 <ImageIcon className="size-3.5" aria-hidden />
                                 {t('attendance.checkOut')}

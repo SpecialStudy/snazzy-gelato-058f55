@@ -4,7 +4,8 @@ import {
   ArrowRight,
   Bell,
   CalendarClock,
-  ListChecks,
+  ChevronRight,
+  Store as StoreIcon,
   UserCheck,
 } from 'lucide-react';
 import type { Translator } from '@/i18n';
@@ -17,12 +18,13 @@ import type { Locale, TaskPriority, TaskStatus } from '@/lib/types';
 import { formatRelative, formatTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { Badge, PRIORITY_TONE, TASK_STATUS_TONE } from '@/components/ui/badge';
+import { DateBlock } from '@/components/ui/date-block';
 
 const PRIORITY_ICON_TONE: Record<TaskPriority, string> = {
   low: 'bg-surface-3 text-muted',
-  medium: 'bg-info/12 text-info',
-  high: 'bg-warning/14 text-warning',
-  critical: 'bg-danger/14 text-danger',
+  medium: 'bg-info-soft text-info',
+  high: 'bg-warning-soft text-warning',
+  critical: 'bg-danger-soft text-danger',
 };
 
 export interface DashboardTaskRow {
@@ -33,6 +35,17 @@ export interface DashboardTaskRow {
   storeName: string;
   assigneeName: string;
   status?: TaskStatus;
+}
+
+function EmptyLine({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+      <span className="flex size-10 items-center justify-center rounded-full bg-surface-3 text-muted">
+        <CalendarClock className="size-[18px]" aria-hidden />
+      </span>
+      <p className="text-sm text-muted">{children}</p>
+    </div>
+  );
 }
 
 export function DashboardTaskList({
@@ -51,55 +64,64 @@ export function DashboardTaskList({
   badge?: 'priority' | 'status';
 }) {
   if (items.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
+    return <EmptyLine>{empty}</EmptyLine>;
   }
 
   return (
-    <ul className="-my-1">
-      {items.map((task) => (
-        <li key={task.id}>
-          <Link
-            href={`/tasks/${task.id}`}
-            className="native-tap group flex items-center gap-3 rounded-2xl px-1.5 py-2.5 transition-colors hover:bg-surface-2"
-          >
-            <span
-              className={cn(
-                'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                PRIORITY_ICON_TONE[task.priority],
-              )}
+    <ul className="space-y-2">
+      {items.map((task) => {
+        const overdue = task.status === 'overdue';
+        return (
+          <li key={task.id}>
+            <Link
+              href={`/tasks/${task.id}`}
+              className="native-tap group flex items-center gap-3 rounded-[20px] border border-border/70 bg-surface-2/70 p-2.5 transition-colors hover:border-primary/40 hover:bg-surface-2 sm:p-3"
             >
-              <ListChecks className="size-[18px]" aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{task.title}</p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
-                {showAssignee && (
-                  <>
-                    <span className="max-w-32 truncate">{task.assigneeName}</span>
-                    <span aria-hidden>·</span>
-                  </>
-                )}
-                <span className="max-w-32 truncate">{task.storeName}</span>
-                <span aria-hidden>·</span>
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <CalendarClock className="size-3.5" aria-hidden />
-                  {formatRelative(task.deadline, locale)}
-                </span>
-              </p>
-            </div>
-            {badge === 'status' && task.status ? (
-              <Badge tone={TASK_STATUS_TONE[task.status]}>{t(`statuses.${task.status}`)}</Badge>
-            ) : (
-              <Badge tone={PRIORITY_TONE[task.priority]} className="hidden sm:inline-flex">
-                {t(`priorities.${task.priority}`)}
-              </Badge>
-            )}
-            <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted transition-colors group-hover:bg-primary group-hover:text-primary-foreground sm:flex">
-              <ArrowRight className="size-4" aria-hidden />
-            </span>
-          </Link>
-        </li>
-      ))}
+              <DateBlock value={task.deadline} locale={locale} tone={overdue ? 'danger' : 'primary'} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-semibold sm:text-sm">{task.title}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted">
+                  {showAssignee && (
+                    <>
+                      <span className="inline-flex min-w-0 items-center gap-1">
+                        <span className="max-w-24 truncate">{task.assigneeName}</span>
+                      </span>
+                      <span aria-hidden>·</span>
+                    </>
+                  )}
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <StoreIcon className="size-3 shrink-0" aria-hidden />
+                    <span className="max-w-28 truncate">{task.storeName}</span>
+                  </span>
+                  <span aria-hidden>·</span>
+                  <span
+                    className={cn(
+                      'inline-flex items-center gap-1 whitespace-nowrap',
+                      overdue && 'font-semibold text-danger',
+                    )}
+                  >
+                    <CalendarClock className="size-3" aria-hidden />
+                    {formatRelative(task.deadline, locale)}
+                  </span>
+                </p>
+              </div>
+              {badge === 'status' && task.status ? (
+                <Badge tone={TASK_STATUS_TONE[task.status]} className="shrink-0">
+                  {t(`statuses.${task.status}`)}
+                </Badge>
+              ) : (
+                <Badge tone={PRIORITY_TONE[task.priority]} className="hidden shrink-0 sm:inline-flex">
+                  {t(`priorities.${task.priority}`)}
+                </Badge>
+              )}
+              <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted transition-colors group-hover:bg-primary group-hover:text-primary-foreground sm:flex">
+                <ArrowRight className="size-4" aria-hidden />
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 sm:hidden" aria-hidden />
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -114,7 +136,7 @@ export function DashboardNotificationList({
   empty: string;
 }) {
   if (items.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
+    return <EmptyLine>{empty}</EmptyLine>;
   }
 
   return (
@@ -125,13 +147,13 @@ export function DashboardNotificationList({
           <li key={item.id}>
             <Link
               href={href}
-              className="native-tap flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-3 transition hover:border-primary/40"
+              className="native-tap flex items-start gap-3 rounded-[20px] border border-border/70 bg-surface-2/70 p-3 transition hover:border-primary/40 hover:bg-surface-2"
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                <Bell className="size-4" aria-hidden />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                <Bell className="size-[18px]" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{item.title}</span>
+                <span className="block truncate text-[13px] font-semibold sm:text-sm">{item.title}</span>
                 <span className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">
                   {item.message}
                 </span>
@@ -159,7 +181,7 @@ export function DashboardWorkingList({
   empty: string;
 }) {
   if (items.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
+    return <EmptyLine>{empty}</EmptyLine>;
   }
 
   return (
@@ -167,13 +189,13 @@ export function DashboardWorkingList({
       {items.map((item) => (
         <li
           key={item.attendanceId}
-          className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2 p-3"
+          className="flex items-center gap-3 rounded-[20px] border border-border/70 bg-surface-2/70 p-3"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-            <UserCheck className="size-4" aria-hidden />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+            <UserCheck className="size-[18px]" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{item.employeeName}</p>
+            <p className="truncate text-[13px] font-semibold sm:text-sm">{item.employeeName}</p>
             <p className="mt-0.5 truncate text-xs text-muted">
               {item.storeName} ·{' '}
               {t('attendance.checkedInAt', {
@@ -201,7 +223,7 @@ export function DashboardExceptionsList({
   empty: string;
 }) {
   if (items.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted">{empty}</p>;
+    return <EmptyLine>{empty}</EmptyLine>;
   }
 
   return (
@@ -209,13 +231,13 @@ export function DashboardExceptionsList({
       {items.map((item) => (
         <li
           key={item.attendanceId}
-          className="flex items-start gap-3 rounded-2xl border border-border bg-surface-2 p-3"
+          className="flex items-start gap-3 rounded-[20px] border border-border/70 bg-surface-2/70 p-3"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
-            <AlertTriangle className="size-4" aria-hidden />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
+            <AlertTriangle className="size-[18px]" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{item.employeeName}</p>
+            <p className="truncate text-[13px] font-semibold sm:text-sm">{item.employeeName}</p>
             <p className="mt-0.5 truncate text-xs text-muted">
               {item.storeName} ·{' '}
               {formatTime(item.checkInTime, locale, item.timezone)}
@@ -233,3 +255,6 @@ export function DashboardExceptionsList({
     </ul>
   );
 }
+
+/** Shared empty-state tone helper kept for priority icon colours in other widgets. */
+export const DASHBOARD_PRIORITY_TONE = PRIORITY_ICON_TONE;

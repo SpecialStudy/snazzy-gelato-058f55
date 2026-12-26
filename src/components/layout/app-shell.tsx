@@ -214,22 +214,22 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-background">
-      {/* Desktop sidebar — dark command rail */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col overflow-hidden bg-[#0a1020] text-slate-100 lg:flex">
+      {/* Desktop sidebar — deep teal command rail */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] flex-col overflow-hidden bg-[var(--sidebar-surface)] text-slate-100 lg:flex">
         <div
-          className="pointer-events-none absolute -top-24 -left-16 size-72 rounded-full bg-indigo-500/25 blur-3xl"
+          className="pointer-events-none absolute -top-24 -left-10 size-72 rounded-full bg-[#a8f5c0]/15 blur-3xl"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-sky-500/10 blur-3xl"
+          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-[#2d9cdb]/15 blur-3xl"
           aria-hidden
         />
-        <div className="relative flex h-16 shrink-0 items-center gap-2.5 px-5">
+        <div className="relative flex h-[72px] shrink-0 items-center gap-2.5 px-5">
           <Link href="/dashboard" className="inline-flex items-center gap-2.5">
-            <BrandMark className="size-9" />
+            <BrandMark className="size-10 rounded-[14px]" />
             <span className="flex flex-col leading-tight">
-              <span className="text-[16px] font-bold tracking-tight text-white">AndroDex</span>
-              <span className="text-[10px] font-medium tracking-wide text-slate-400 uppercase">
+              <span className="text-[17px] font-bold tracking-tight text-white">AndroDex</span>
+              <span className="text-[10px] font-semibold tracking-[0.12em] text-[#a8f5c0]/75 uppercase">
                 {dict.roles[user.role]}
               </span>
             </span>
@@ -242,10 +242,10 @@ export function AppShell({
             if (items.length === 0) return null;
             return (
               <div key={section} className="mt-4 first:mt-1">
-                <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
+                <p className="px-3.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-white/40 uppercase">
                   {dict.nav[SECTION_LABEL[section]]}
                 </p>
-                <ul className="space-y-0.5">
+                <ul className="space-y-1">
                   {items.map((item) => {
                     const active = matchesPath(pathname, item.href);
                     return (
@@ -254,22 +254,16 @@ export function AppShell({
                           href={item.href}
                           aria-current={active ? 'page' : undefined}
                           className={cn(
-                            'group relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors',
+                            'group relative flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors',
                             active
-                              ? 'bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)]'
-                              : 'text-slate-400 hover:bg-white/[0.05] hover:text-white',
+                              ? 'bg-[var(--mint)] text-[var(--mint-ink)] shadow-[0_12px_24px_-14px_rgba(168,245,192,0.65)]'
+                              : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
                           )}
                         >
-                          {active && (
-                            <span
-                              className="absolute top-1/2 left-0 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--accent-lime)]"
-                              aria-hidden
-                            />
-                          )}
                           <item.icon
                             className={cn(
                               'size-[18px] shrink-0',
-                              active ? 'text-white' : 'text-slate-400 group-hover:text-white',
+                              active ? 'text-[var(--mint-ink)]' : 'text-white/55 group-hover:text-white',
                             )}
                             aria-hidden
                           />
@@ -277,7 +271,14 @@ export function AppShell({
                             {navLabel(item, dict, user.role)}
                           </span>
                           {item.href === '/notifications' && unread > 0 && (
-                            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--accent-lime)] px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                            <span
+                              className={cn(
+                                'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold',
+                                active
+                                  ? 'bg-[var(--mint-ink)] text-[var(--mint)]'
+                                  : 'bg-[var(--mint)] text-[var(--mint-ink)]',
+                              )}
+                            >
                               {unread > 99 ? '99+' : unread}
                             </span>
                           )}
@@ -291,24 +292,24 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="relative border-t border-white/[0.08] p-3">
-          <div className="flex items-center gap-3 rounded-2xl bg-white/[0.05] px-3 py-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 text-[11px] font-bold text-white">
+        <div className="relative p-3">
+          <div className="flex items-center gap-3 rounded-[22px] border border-white/10 bg-white/[0.06] px-3 py-2.5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233]">
               {initials(user.fullName)}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-white">{user.fullName}</p>
-              <p className="truncate text-[11px] text-slate-400">{user.email}</p>
+              <p className="truncate text-[11px] text-white/55">{user.email}</p>
             </div>
           </div>
         </div>
       </aside>
 
       {/* Mobile app bar */}
-      <header className="glass pt-safe sticky top-0 z-30 border-b border-border/70 lg:hidden">
+      <header className="glass pt-safe sticky top-0 z-30 border-b border-border/60 lg:hidden">
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
-            <BrandMark className="size-8 rounded-[10px]" />
+            <BrandMark className="size-9 rounded-[12px]" />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="truncate text-[15px] font-bold tracking-tight">AndroDex</span>
               <span className="truncate text-[10px] font-medium text-muted">{pageTitle}</span>
@@ -321,7 +322,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label={dict.nav.more}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233] shadow-[0_8px_18px_-10px_rgba(13,107,96,0.6)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </button>
@@ -330,7 +331,7 @@ export function AppShell({
                 href="/profile"
                 aria-label={dict.nav.profile}
                 aria-current={matchesPath(pathname, '/profile') ? 'page' : undefined}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white shadow-[0_8px_18px_-10px_color-mix(in_oklab,var(--primary)_80%,transparent)]"
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233] shadow-[0_8px_18px_-10px_rgba(13,107,96,0.6)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </Link>
@@ -340,29 +341,29 @@ export function AppShell({
       </header>
 
       {/* Desktop top bar */}
-      <div className="lg:pl-[252px]">
-        <header className="glass sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-border/70 px-6 lg:flex lg:px-8">
+      <div className="lg:pl-[256px]">
+        <header className="glass sticky top-0 z-20 hidden h-16 items-center justify-between gap-4 border-b border-border/60 px-6 lg:flex lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <h2 className="truncate text-[15px] font-semibold tracking-tight">{pageTitle}</h2>
+            <h2 className="truncate text-[15px] font-bold tracking-tight">{pageTitle}</h2>
             <span className="hidden size-1 rounded-full bg-border-strong xl:inline-block" aria-hidden />
             <span className="hidden truncate text-sm text-muted xl:inline">{dict.brand.tagline}</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <NotificationBell unread={unread} label={dict.nav.notifications} />
             <LanguageMenu locale={locale} dict={dict} />
             <ThemeMenu dict={dict} />
-            <div className="mx-1.5 h-6 w-px bg-border" aria-hidden />
+            <div className="mx-2 h-6 w-px bg-border" aria-hidden />
             <UserMenu user={user} dict={dict} />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>
 
-      {/* Mobile bottom tab bar: 4 tabs for employees, 5 for managers */}
+      {/* Mobile floating pill tab bar: 4 tabs for employees, 5 for managers */}
       <MobileTabBar
         isAdmin={isAdmin}
         pathname={pathname}
@@ -465,7 +466,7 @@ function MobileTabBar({
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:hidden">
       <nav
         aria-label="Mobile navigation"
-        className="pointer-events-auto mx-auto flex max-w-md items-center gap-0.5 rounded-[26px] border border-white/10 bg-[#0b1220]/95 p-1.5 shadow-[0_22px_48px_-14px_rgba(2,6,23,0.65)] backdrop-blur-xl dark:border-border dark:bg-surface/95"
+        className="pointer-events-auto mx-auto grid max-w-md auto-cols-fr grid-flow-col gap-1 rounded-full border border-white/10 bg-[var(--nav-surface)]/95 p-1.5 shadow-[0_24px_52px_-16px_rgba(3,20,28,0.75)] backdrop-blur-xl"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -475,7 +476,12 @@ function MobileTabBar({
                 <Icon className="size-[19px]" aria-hidden strokeWidth={tab.active ? 2.4 : 2} />
                 {tab.key === 'more' && unread > 0 && (
                   <span
-                    className="absolute -top-1 -right-1.5 size-2 rounded-full bg-[var(--accent-lime)] ring-2 ring-[#0b1220] dark:ring-surface"
+                    className={cn(
+                      'absolute -top-1 -right-1.5 size-2 rounded-full ring-2',
+                      tab.active
+                        ? 'bg-[var(--mint-ink)] ring-[var(--mint)]'
+                        : 'bg-[#ff8299] ring-[var(--nav-surface)]',
+                    )}
                     aria-hidden
                   />
                 )}
@@ -484,8 +490,10 @@ function MobileTabBar({
             </>
           );
           const baseClass = cn(
-            'native-tap flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-2',
-            tab.active ? 'bg-white text-slate-950 shadow-lg' : 'text-white/65 hover:text-white dark:text-muted',
+            'native-tap flex min-w-0 flex-col items-center justify-center gap-1 rounded-full px-0.5 py-2 transition-colors',
+            tab.active
+              ? 'bg-[var(--mint)] text-[var(--mint-ink)] shadow-[0_10px_20px_-12px_rgba(168,245,192,0.7)]'
+              : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
           );
 
           return tab.href ? (
@@ -573,7 +581,7 @@ function MobileSheet({
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
       <div
-        className="animate-fade absolute inset-0 bg-slate-950/55 backdrop-blur-[3px]"
+        className="animate-fade absolute inset-0 bg-[#061a22]/65 backdrop-blur-[3px]"
         onClick={onClose}
         aria-hidden
       />
@@ -581,16 +589,19 @@ function MobileSheet({
         role="dialog"
         aria-modal="true"
         aria-label={dict.nav.more}
-        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(2,6,23,0.5)]"
+        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[32px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(2,14,20,0.6)]"
       >
         <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" aria-hidden />
         <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-sm font-bold text-white">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-sm font-bold text-[#0e2233] ring-1 ring-white/50">
             {initials(user.fullName)}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-bold tracking-tight">{user.fullName}</p>
             <p className="truncate text-xs text-muted">{user.email}</p>
+            <span className="mt-1 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+              {dict.roles[user.role]}
+            </span>
           </div>
           <button
             type="button"
@@ -608,7 +619,7 @@ function MobileSheet({
             if (items.length === 0) return null;
             return (
               <div key={section} className="mb-4 last:mb-1">
-                <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.12em] text-muted uppercase">
+                <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
                   {dict.nav[SECTION_LABEL[section]]}
                 </p>
                 <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
@@ -621,7 +632,7 @@ function MobileSheet({
                         onClick={onClose}
                         aria-current={active ? 'page' : undefined}
                         className={cn(
-                          'native-tap flex min-w-0 items-center gap-2.5 rounded-2xl border p-3 text-[13px] font-semibold transition-colors',
+                          'native-tap flex min-w-0 items-center gap-2.5 rounded-[20px] border p-3 text-[13px] font-semibold transition-colors',
                           active
                             ? 'border-primary/30 bg-primary-soft text-primary'
                             : 'border-border bg-surface-2 text-foreground',
@@ -629,7 +640,7 @@ function MobileSheet({
                       >
                         <span
                           className={cn(
-                            'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                            'flex size-9 shrink-0 items-center justify-center rounded-full',
                             active ? 'bg-primary text-primary-foreground' : 'bg-surface-3 text-muted',
                           )}
                         >
@@ -639,7 +650,7 @@ function MobileSheet({
                           {navLabel(item, dict, user.role)}
                         </span>
                         {item.href === '/notifications' && unread > 0 && (
-                          <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#ff8299] px-1.5 py-0.5 text-[10px] font-bold text-[#2b0a12]">
                             {unread > 99 ? '99+' : unread}
                           </span>
                         )}
@@ -654,10 +665,10 @@ function MobileSheet({
 
         <div className="shrink-0 space-y-2.5 border-t border-border bg-surface px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
           <div className="flex items-center gap-2">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted">
               <Globe className="size-4" aria-hidden />
             </span>
-            <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1">
+            <div className="grid flex-1 grid-cols-3 gap-1 rounded-full bg-surface-3 p-1">
               {locales.map((option) => (
                 <button
                   key={option.value}
@@ -665,7 +676,7 @@ function MobileSheet({
                   onClick={() => void chooseLocale(option.value)}
                   disabled={localePending}
                   className={cn(
-                    'native-tap h-8 rounded-lg text-xs font-semibold transition-colors',
+                    'native-tap h-8 rounded-full text-xs font-semibold transition-colors',
                     option.value === locale
                       ? 'bg-surface text-foreground shadow-sm'
                       : 'text-muted',
@@ -678,14 +689,14 @@ function MobileSheet({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-muted">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted">
               {mounted && theme === 'dark' ? (
                 <Moon className="size-4" aria-hidden />
               ) : (
                 <Sun className="size-4" aria-hidden />
               )}
             </span>
-            <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-surface-3 p-1">
+            <div className="grid flex-1 grid-cols-3 gap-1 rounded-full bg-surface-3 p-1">
               {themes.map((option) => {
                 const activeTheme = mounted && theme === option.value;
                 return (
@@ -695,7 +706,7 @@ function MobileSheet({
                     onClick={() => chooseTheme(option.value)}
                     aria-pressed={activeTheme}
                     className={cn(
-                      'native-tap inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-1 text-[11px] font-semibold transition-colors',
+                      'native-tap inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1 text-[11px] font-semibold transition-colors',
                       activeTheme ? 'bg-surface text-foreground shadow-sm' : 'text-muted',
                     )}
                   >
@@ -709,7 +720,7 @@ function MobileSheet({
 
           <SignOutButton
             userId={user.id}
-            className="native-tap flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-danger-soft text-sm font-semibold text-danger"
+            className="native-tap flex h-11 w-full items-center justify-center gap-2 rounded-full bg-danger-soft text-sm font-semibold text-danger"
           >
             <LogOut className="size-4" aria-hidden />
             {dict.common.logout}
@@ -728,11 +739,11 @@ function NotificationBell({ unread, label }: { unread: number; label: string }) 
     <Link
       href="/notifications"
       aria-label={label}
-      className="native-tap relative inline-flex size-10 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-3 hover:text-foreground"
+      className="native-tap relative inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-3 hover:text-foreground"
     >
       <Bell className="size-[19px]" aria-hidden />
       {unread > 0 && (
-        <span className="absolute top-1.5 right-1.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] leading-4 font-bold text-white ring-2 ring-surface">
+        <span className="absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full bg-[#ff8299] px-1 text-[9px] leading-4 font-bold text-[#2b0a12] ring-2 ring-surface">
           {unread > 99 ? '99+' : unread}
         </span>
       )}
@@ -768,7 +779,7 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   };
 
   const options: Array<{ value: Locale; label: string }> = [
-    { value: 'uz', label: "O‘zbekcha" },
+    { value: 'uz', label: "O'zbekcha" },
     { value: 'ru', label: 'Русский' },
     { value: 'en', label: 'English' },
   ];
@@ -778,7 +789,7 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-muted transition hover:bg-surface-3 hover:text-foreground"
+        className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-muted transition hover:bg-surface-3 hover:text-foreground"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.common.language}
@@ -790,7 +801,7 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
       {open && (
         <div
           role="menu"
-          className="animate-in-up absolute right-0 mt-2 w-40 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-xl"
+          className="animate-in-up absolute right-0 mt-2 w-44 overflow-hidden rounded-[22px] border border-border bg-surface p-1.5 shadow-xl"
         >
           {options.map((option) => (
             <button
@@ -800,7 +811,7 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
               aria-checked={option.value === locale}
               onClick={() => void choose(option.value)}
               className={cn(
-                'flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition hover:bg-surface-3',
+                'flex w-full items-center justify-between rounded-full px-3.5 py-2 text-left text-sm transition hover:bg-surface-3',
                 option.value === locale ? 'font-semibold text-primary' : 'text-foreground',
               )}
             >
@@ -842,7 +853,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-10 items-center justify-center rounded-xl text-muted transition hover:bg-surface-3 hover:text-foreground"
+        className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-surface-3 hover:text-foreground"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.common.theme}
@@ -856,7 +867,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
       {open && (
         <div
           role="menu"
-          className="animate-in-up absolute right-0 mt-2 w-44 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-xl"
+          className="animate-in-up absolute right-0 mt-2 w-48 overflow-hidden rounded-[22px] border border-border bg-surface p-1.5 shadow-xl"
         >
           {options.map((option) => (
             <button
@@ -866,7 +877,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
               aria-checked={mounted && theme === option.value}
               onClick={() => choose(option.value)}
               className={cn(
-                'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-surface-3',
+                'flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-left text-sm transition hover:bg-surface-3',
                 mounted && theme === option.value ? 'font-semibold text-primary' : 'text-foreground',
               )}
             >
@@ -889,11 +900,11 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-10 items-center gap-2 rounded-xl px-1.5 transition hover:bg-surface-3"
+        className="inline-flex h-10 items-center gap-2 rounded-full px-1.5 pr-2.5 transition hover:bg-surface-3"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-primary via-indigo-500 to-violet-500 text-[11px] font-bold text-white">
+        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233]">
           {initials(user.fullName)}
         </span>
         <span className="max-w-32 truncate text-sm font-semibold">{user.fullName}</span>
@@ -902,12 +913,12 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
       {open && (
         <div
           role="menu"
-          className="animate-in-up absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-border bg-surface p-1 shadow-xl"
+          className="animate-in-up absolute right-0 mt-2 w-64 overflow-hidden rounded-[22px] border border-border bg-surface p-1.5 shadow-xl"
         >
-          <div className="px-3 py-2.5">
+          <div className="px-3.5 py-2.5">
             <p className="truncate text-sm font-semibold">{user.fullName}</p>
             <p className="truncate text-xs text-muted">{user.email}</p>
-            <p className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+            <p className="mt-1.5 inline-flex rounded-full bg-primary-soft px-2.5 py-0.5 text-[10px] font-semibold text-primary">
               {dict.roles[user.role]}
             </p>
           </div>
@@ -916,7 +927,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             href="/profile"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition hover:bg-surface-3"
+            className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition hover:bg-surface-3"
           >
             <UserCircle className="size-4 text-muted" aria-hidden />
             {dict.nav.profile}
@@ -925,7 +936,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             href="/settings"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition hover:bg-surface-3"
+            className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition hover:bg-surface-3"
           >
             <Settings className="size-4 text-muted" aria-hidden />
             {dict.nav.settings}
@@ -934,7 +945,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
           <SignOutButton
             userId={user.id}
             role="menuitem"
-            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-danger transition hover:bg-danger-soft"
+            className="flex w-full items-center gap-2.5 rounded-full px-3.5 py-2 text-left text-sm text-danger transition hover:bg-danger-soft"
           >
             <LogOut className="size-4" aria-hidden />
             {dict.common.logout}

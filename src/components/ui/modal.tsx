@@ -56,7 +56,7 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div
-        className="animate-fade absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+        className="animate-fade absolute inset-0 bg-[#04161d]/65 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
@@ -66,13 +66,13 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'animate-in-up relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-surface shadow-2xl sm:rounded-2xl',
+          'animate-sheet-up relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[28px] border border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(2,14,20,0.55)] sm:animate-in-up sm:rounded-[28px] sm:shadow-2xl',
           widths[size],
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div>
-            <h2 id={titleId} className="text-base font-semibold text-foreground">
+            <h2 id={titleId} className="text-base font-bold tracking-tight text-foreground">
               {title}
             </h2>
             {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
@@ -81,7 +81,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="rounded-lg p-1.5 text-muted transition hover:bg-surface-3 hover:text-foreground"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted transition hover:text-foreground"
           >
             <X className="size-4" aria-hidden />
           </button>

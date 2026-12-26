@@ -19,7 +19,7 @@ import type { TaskStatus } from '@/lib/types';
 const TOOLTIP_STYLE = {
   background: 'var(--surface)',
   border: '1px solid var(--border)',
-  borderRadius: 14,
+  borderRadius: 16,
   fontSize: 12,
   color: 'var(--foreground)',
   boxShadow: '0 18px 40px -18px rgb(0 0 0 / 0.45)',

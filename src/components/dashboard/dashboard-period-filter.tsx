@@ -23,7 +23,7 @@ const PERIOD_KEYS: Record<
 };
 
 const controlClass =
-  'h-10 w-full min-w-0 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-foreground focus:border-primary focus:ring-4 focus:ring-primary/15 focus:outline-none';
+  'h-10 w-full min-w-0 rounded-full border border-border bg-surface-2 px-3.5 text-sm font-medium text-foreground focus:border-primary focus:ring-4 focus:ring-primary/20 focus:outline-none';
 
 /**
  * Dashboard period controls. Editing either date switches the period to
@@ -50,7 +50,7 @@ export function DashboardPeriodFilter({
     <form
       method="get"
       action="/dashboard"
-      className="mb-4 rounded-2xl border border-border/90 bg-surface p-3 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04)] sm:mb-5 sm:p-4"
+      className="mb-4 rounded-[24px] border border-border/80 bg-surface p-3 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_22px_48px_-34px_rgb(var(--shadow-color)/0.35)] sm:mb-5 sm:p-4"
     >
       <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-end">
         <div className="col-span-2 sm:w-44">
@@ -116,7 +116,7 @@ export function DashboardPeriodFilter({
         </div>
         <button
           type="submit"
-          className="col-span-2 inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover active:scale-[0.97] sm:col-span-1"
+          className="col-span-2 inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_14px_28px_-16px_color-mix(in_oklab,var(--primary)_90%,transparent)] transition hover:bg-primary-hover active:scale-[0.97] sm:col-span-1"
         >
           {t('common.apply')}
         </button>

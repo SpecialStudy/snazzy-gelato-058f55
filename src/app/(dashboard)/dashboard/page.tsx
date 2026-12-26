@@ -36,12 +36,14 @@ import {
   DashboardTaskList,
   DashboardWorkingList,
 } from '@/components/dashboard/dashboard-widgets';
-import { StatCard } from '@/components/ui/stat-card';
+import { StatStrip } from '@/components/ui/stat-card';
+import { ProgressRing } from '@/components/ui/progress-ring';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
+  CardLink,
   CardTitle,
   EmptyState,
   Button,
@@ -53,11 +55,20 @@ import {
   formatPercent,
   formatRelative,
   formatTime,
+  initials,
 } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-const sectionTitleClass = 'text-base font-bold tracking-tight sm:text-lg';
+const sectionTitleClass = 'text-[17px] font-bold tracking-tight sm:text-lg';
+const statGridClass = 'grid grid-cols-1 gap-3 lg:grid-cols-2';
+const heroLinkPrimary =
+  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#0e2233] px-5 text-sm font-semibold text-[#eafaf2] shadow-[0_16px_30px_-16px_rgba(14,34,51,0.8)] transition hover:bg-[#17404f] active:scale-[0.97]';
+const heroLinkSecondary =
+  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white/70 px-4 text-sm font-semibold text-[#0e2233] ring-1 ring-[#0e2233]/10 transition hover:bg-white active:scale-[0.97]';
+const heroLinkGhost =
+  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[#0e2233]/80 transition hover:bg-white/50 hover:text-[#0e2233] active:scale-[0.97]';
 
 export default async function DashboardPage({
   searchParams,
@@ -104,6 +115,7 @@ export default async function DashboardPage({
 
   const myScore = data.ranking.find((row) => row.id === ctx.userId)?.score ?? null;
   const firstName = ctx.profile.full_name.trim().split(/\s+/)[0] || ctx.profile.full_name;
+  const myInitials = initials(ctx.profile.full_name) || 'AD';
   const rangeLabel = t('dashboard.rangeLabel', {
     from: formatDate(data.period.from, locale),
     to: formatDate(data.period.to, locale),
@@ -120,16 +132,16 @@ export default async function DashboardPage({
   );
 
   const charts = (
-    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+    <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <div>
             <CardTitle>{t('dashboard.taskStatusOverview')}</CardTitle>
             <CardDescription>{t('dashboard.taskStatusPeriod')}</CardDescription>
           </div>
-          <Badge tone="neutral" className="hidden sm:inline-flex">
+          <span className="hidden rounded-full border border-border bg-surface-2 px-3 py-1.5 text-[11px] leading-none font-semibold text-muted sm:inline-flex">
             {rangeLabel}
-          </Badge>
+          </span>
         </CardHeader>
         <CardContent>
           <TaskStatusDonut
@@ -197,83 +209,99 @@ export default async function DashboardPage({
 
   return (
     <div>
-      {/* Greeting header */}
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4 sm:mb-6">
-        <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 text-xs font-semibold text-primary">
-            <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-            {todayLabel}
-          </p>
-          <h1 className="mt-1.5 text-[1.8rem] leading-[1.08] font-bold tracking-[-0.035em] sm:text-[2.25rem]">
-            {t('dashboard.greeting', { name: firstName })}
-          </h1>
-          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">{subtitle}</p>
-        </div>
-        {isAdmin && (
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-            <Link href="/tasks/new" className="native-tap col-span-2 sm:col-span-1">
-              <Button className="w-full">
-                <Plus className="size-4" aria-hidden />
-                {t('dashboard.createTask')}
-              </Button>
-            </Link>
-            <Link href="/employees" className="native-tap">
-              <Button variant="outline" className="w-full">
-                <UserPlus className="size-4" aria-hidden />
-                {t('dashboard.addEmployee')}
-              </Button>
-            </Link>
-            <Link href="/reports" className="native-tap">
-              <Button variant="ghost" className="w-full">
-                <FileBarChart className="size-4" aria-hidden />
-                {t('dashboard.viewReports')}
-              </Button>
+      {/* Mint hero header */}
+      <section className="bg-hero-mint relative mb-4 overflow-hidden rounded-[28px] p-5 shadow-[0_26px_52px_-30px_rgba(13,107,96,0.6)] sm:mb-5 sm:p-7">
+        <div className="pointer-events-none absolute -top-16 -right-12 size-56 rounded-full bg-white/40 blur-2xl" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-[#39c98a]/25 blur-3xl" aria-hidden />
+        <div className="relative">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/60 px-3 py-1.5 text-[11px] leading-none font-semibold text-[#0e2233] ring-1 ring-[#0e2233]/10">
+              <span className="size-1.5 rounded-full bg-[#0e2233]" aria-hidden />
+              {todayLabel}
+            </span>
+            <Link
+              href="/notifications"
+              aria-label={t('nav.notifications')}
+              className="native-tap inline-flex size-10 items-center justify-center rounded-full bg-white/60 text-[#0e2233] ring-1 ring-[#0e2233]/10 transition hover:bg-white"
+            >
+              <Bell className="size-[18px]" aria-hidden />
             </Link>
           </div>
-        )}
-      </div>
+
+          <div className="mt-4 flex items-start gap-3 sm:items-center sm:gap-4">
+            <span
+              aria-hidden
+              className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-[#0e2233] text-base font-bold text-[#a8f5c0] shadow-[0_14px_28px_-16px_rgba(14,34,51,0.7)] ring-2 ring-white/60 sm:flex"
+            >
+              {myInitials}
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-balance text-[1.8rem] leading-[1.05] font-bold tracking-[-0.04em] text-[#0e2233] sm:text-[2.5rem]">
+                {t('dashboard.greeting', { name: firstName })}
+              </h1>
+              <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-[#0e2233]/75 sm:text-sm">
+                {subtitle}
+              </p>
+            </div>
+          </div>
+
+          {isAdmin && (
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <Link href="/tasks/new" className={cn(heroLinkPrimary, 'col-span-2 sm:col-span-1')}>
+                <Plus className="size-4" aria-hidden />
+                {t('dashboard.createTask')}
+              </Link>
+              <Link href="/employees" className={heroLinkSecondary}>
+                <UserPlus className="size-4" aria-hidden />
+                {t('dashboard.addEmployee')}
+              </Link>
+              <Link href="/reports" className={cn(heroLinkGhost, 'col-span-2 sm:col-span-1')}>
+                <FileBarChart className="size-4" aria-hidden />
+                {t('dashboard.viewReports')}
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Employee today's shift hero */}
       {!isAdmin && (
         <div className="mb-4">
           {data.todayShift && !data.todayShift.checkOutTime ? (
-            <div className="glow-primary relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0b1220] via-[#14204a] to-[#3146c8] p-4 text-white sm:p-5">
-              <div
-                className="pointer-events-none absolute -top-12 right-8 size-36 rounded-full bg-[var(--accent-lime)]/20 blur-3xl"
-                aria-hidden
-              />
+            <div className="tile-deep relative overflow-hidden rounded-[24px] p-4 shadow-[0_22px_48px_-28px_rgba(12,39,49,0.65)] sm:p-5">
               <div className="relative flex flex-wrap items-center gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#a8f5c0]/15 ring-1 ring-[#a8f5c0]/25">
                   <span className="relative flex size-3">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--accent-lime)] opacity-60" />
-                    <span className="relative inline-flex size-3 rounded-full bg-[var(--accent-lime)]" />
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#a8f5c0] opacity-60" />
+                    <span className="relative inline-flex size-3 rounded-full bg-[#a8f5c0]" />
                   </span>
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.14em] text-white/55 uppercase">
+                  <p className="text-[10px] font-semibold tracking-[0.16em] text-[#a8f5c0]/80 uppercase">
                     {t('dashboard.todayShift')}
                   </p>
                   <p className="mt-0.5 text-[17px] leading-tight font-bold">{t('dashboard.onShift')}</p>
-                  <p className="mt-1 truncate text-xs text-white/65">
+                  <p className="mt-1 truncate text-xs text-white/70">
                     {data.todayShift.storeName} ·{' '}
                     {t('dashboard.shiftStartedAt', {
                       time: formatTime(data.todayShift.checkInTime, locale, data.todayShift.timezone),
                     })}
                   </p>
                 </div>
-                <Link href="/attendance" className="native-tap w-full sm:w-auto">
-                  <Button className="h-11 w-full rounded-xl bg-[var(--accent-lime)] text-slate-950 shadow-none hover:bg-[#d9fb79] sm:w-auto">
-                    <Clock className="size-4" aria-hidden />
-                    {t('dashboard.manageShift')}
-                    <ArrowRight className="size-4" aria-hidden />
-                  </Button>
+                <Link
+                  href="/attendance"
+                  className="native-tap inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#a8f5c0] px-5 text-sm font-semibold text-[#0e2233] transition hover:bg-[#bdf8d0] active:scale-[0.97] sm:w-auto"
+                >
+                  <Clock className="size-4" aria-hidden />
+                  {t('dashboard.manageShift')}
+                  <ArrowRight className="size-4" aria-hidden />
                 </Link>
               </div>
             </div>
           ) : data.todayShift?.checkOutTime ? (
-            <Card className="border-success/25 bg-success-soft/60">
+            <Card className="border-success/25 bg-success-soft/50">
               <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-success/15 text-success">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
                   <CheckCircle2 className="size-5" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -290,9 +318,9 @@ export default async function DashboardPage({
               </CardContent>
             </Card>
           ) : (
-            <Card className="border-primary/20">
+            <Card>
               <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
                   <Clock className="size-5" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -321,53 +349,50 @@ export default async function DashboardPage({
               <h2 id="today-overview" className={sectionTitleClass}>
                 {t('dashboard.todayOverview')}
               </h2>
-              <span className="text-[11px] text-muted">{todayLabel}</span>
+              <span className="text-[11px] font-medium text-muted">{todayLabel}</span>
             </div>
 
-            <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
               {/* Completion progress */}
               <Card className="lg:col-span-2">
-                <CardContent className="p-4 sm:p-5">
-                  <div className="flex flex-col gap-3 min-[360px]:flex-row min-[360px]:items-start min-[360px]:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">
+                <CardContent className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <ProgressRing
+                      value={data.progress.percent}
+                      size={104}
+                      stroke={10}
+                      label={`${t('dashboard.progressTitle')}: ${data.progress.percent === null ? '—' : `${data.progress.percent}%`}`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
                         {t('dashboard.progressTitle')}
                       </p>
-                      <p className="mt-1 text-3xl leading-none font-bold tracking-tight tabular-nums">
-                        {data.progress.percent === null ? '—' : `${data.progress.percent}%`}
-                      </p>
-                      <p className="mt-2 text-xs text-muted">
+                      <p className="mt-1 text-lg leading-tight font-bold tracking-tight sm:text-xl">
                         {t('dashboard.progressCount', {
                           done: data.progress.completed,
                           total: data.progress.completed + data.progress.open,
-                        })}{' '}
-                        · {t('dashboard.progressHint')}
+                        })}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
+                        {t('dashboard.progressHint')}
                       </p>
                     </div>
-                    <div className="w-full shrink-0 rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-left min-[360px]:w-auto min-[360px]:text-right">
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3 rounded-[20px] bg-surface-2 p-4 sm:flex-col sm:items-start sm:gap-2 sm:px-5">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                      <CheckCircle2 className="size-5" aria-hidden />
+                    </span>
+                    <div>
                       <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">
                         {t('dashboard.completedToday')}
                       </p>
-                      <p className="mt-1 text-2xl leading-none font-bold text-success tabular-nums">
+                      <p className="mt-0.5 text-2xl leading-none font-bold text-success tabular-nums">
                         {data.completedToday}
                       </p>
                       <p className="mt-1 text-[10px] text-muted">
                         {t('dashboard.completedTodayHint')}
                       </p>
                     </div>
-                  </div>
-                  <div
-                    className="mt-4 h-2 w-full overflow-hidden rounded-full bg-surface-3"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={data.progress.percent ?? 0}
-                    aria-label={t('dashboard.progressTitle')}
-                  >
-                    <div
-                      className="h-full rounded-full bg-success transition-[width] duration-500"
-                      style={{ width: `${data.progress.percent ?? 0}%` }}
-                    />
                   </div>
                 </CardContent>
               </Card>
@@ -379,11 +404,9 @@ export default async function DashboardPage({
                     <CardTitle>{t('dashboard.todayTasks')}</CardTitle>
                     <CardDescription>{t('dashboard.todayTasksHint')}</CardDescription>
                   </div>
-                  <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
-                    {t('nav.myTasks')}
-                  </Link>
+                  <CardLink href="/tasks">{t('nav.myTasks')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardTaskList
                     items={data.todayTasks}
                     t={t}
@@ -395,17 +418,19 @@ export default async function DashboardPage({
               </Card>
 
               {/* Overdue tasks */}
-              <Card className={data.overdueList.length > 0 ? 'border-danger/25' : undefined}>
+              <Card className={data.overdueList.length > 0 ? 'border-danger/30' : undefined}>
                 <CardHeader>
                   <div>
                     <CardTitle>{t('dashboard.overdueTasks')}</CardTitle>
                     <CardDescription>{t('dashboard.overdueTasksHint')}</CardDescription>
                   </div>
-                  {data.overdueList.length > 0 && (
+                  {data.overdueList.length > 0 ? (
                     <Badge tone="danger">{data.overdueList.length}</Badge>
+                  ) : (
+                    <CardLink href="/tasks">{t('nav.myTasks')}</CardLink>
                   )}
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardTaskList
                     items={data.overdueList}
                     t={t}
@@ -424,8 +449,9 @@ export default async function DashboardPage({
                     <CardTitle>{t('dashboard.upcomingDeadlines')}</CardTitle>
                     <CardDescription>{t('dashboard.upcomingHint')}</CardDescription>
                   </div>
+                  <CardLink href="/tasks">{t('nav.myTasks')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardTaskList
                     items={data.upcoming}
                     t={t}
@@ -442,15 +468,12 @@ export default async function DashboardPage({
                   <div>
                     <CardTitle>{t('dashboard.importantNotifications')}</CardTitle>
                   </div>
-                  <Link
-                    href="/notifications"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                  >
+                  <CardLink href="/notifications">
                     <Bell className="size-3.5" aria-hidden />
                     {t('nav.notifications')}
-                  </Link>
+                  </CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardNotificationList
                     items={data.notifications}
                     locale={locale}
@@ -471,46 +494,57 @@ export default async function DashboardPage({
               <p className="mt-0.5 text-xs text-muted">{rangeLabel}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
-              <StatCard
-                label={t('dashboard.openTasks')}
-                value={data.counts.openTasks}
-                icon={ListChecks}
-                tone="primary"
+            <div className={statGridClass}>
+              <StatStrip
+                label={t('dashboard.periodAnalysis')}
+                items={[
+                  {
+                    label: t('dashboard.openTasks'),
+                    value: data.counts.openTasks,
+                    icon: ListChecks,
+                    tone: 'primary',
+                  },
+                  {
+                    label: t('dashboard.completedTasks'),
+                    value: data.counts.completedTasks,
+                    icon: CheckCircle2,
+                    tone: 'success',
+                  },
+                  {
+                    label: t('dashboard.score'),
+                    value: myScore === null ? '—' : `${myScore}%`,
+                    hint: t('performance.performanceScore'),
+                    icon: TrendingUp,
+                    tone: 'info',
+                  },
+                ]}
               />
-              <StatCard
-                label={t('dashboard.completedTasks')}
-                value={data.counts.completedTasks}
-                icon={CheckCircle2}
-                tone="success"
-              />
-              <StatCard
-                label={t('attendance.presentDays')}
-                value={data.periodStats.attendanceDays}
-                hint={`${data.periodStats.lateDays} ${t('dashboard.late').toLowerCase()}`}
-                icon={Clock}
-                tone="success"
-              />
-              <StatCard
-                label={t('attendance.attendanceRate')}
-                value={
-                  data.periodStats.attendanceRate === null ? '—' : `${data.periodStats.attendanceRate}%`
-                }
-                icon={BadgeCheck}
-                tone="neutral"
-              />
-              <StatCard
-                label={t('dashboard.myPlans')}
-                value={data.counts.activePlans}
-                icon={ClipboardList}
-                tone="warning"
-              />
-              <StatCard
-                label={t('dashboard.score')}
-                value={myScore === null ? '—' : `${myScore}%`}
-                hint={t('performance.performanceScore')}
-                icon={TrendingUp}
-                tone="info"
+              <StatStrip
+                label={t('dashboard.periodAnalysis')}
+                items={[
+                  {
+                    label: t('attendance.presentDays'),
+                    value: data.periodStats.attendanceDays,
+                    hint: `${data.periodStats.lateDays} ${t('dashboard.late').toLowerCase()}`,
+                    icon: Clock,
+                    tone: 'success',
+                  },
+                  {
+                    label: t('attendance.attendanceRate'),
+                    value:
+                      data.periodStats.attendanceRate === null
+                        ? '—'
+                        : `${data.periodStats.attendanceRate}%`,
+                    icon: BadgeCheck,
+                    tone: 'primary',
+                  },
+                  {
+                    label: t('dashboard.myPlans'),
+                    value: data.counts.activePlans,
+                    icon: ClipboardList,
+                    tone: 'warning',
+                  },
+                ]}
               />
             </div>
 
@@ -520,25 +554,25 @@ export default async function DashboardPage({
                   <CardTitle>{t('dashboard.myPerformance')}</CardTitle>
                   <CardDescription>{t('performance.formulaNote')}</CardDescription>
                 </div>
-                <Link href="/performance" className="text-xs font-semibold text-primary hover:underline">
-                  {t('nav.performance')}
-                </Link>
+                <CardLink href="/performance">{t('nav.performance')}</CardLink>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-border bg-surface-2 p-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-[20px] bg-surface-2 p-4">
                     <p className="text-xs text-muted">{t('performance.score')}</p>
-                    <p className="mt-1 text-2xl font-semibold">
+                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
                       {myScore === null ? '—' : `${myScore}%`}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-2 p-4">
+                  <div className="rounded-[20px] bg-surface-2 p-4">
                     <p className="text-xs text-muted">{t('performance.completedTasks')}</p>
-                    <p className="mt-1 text-2xl font-semibold">{data.counts.completedTasks}</p>
+                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
+                      {data.counts.completedTasks}
+                    </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-surface-2 p-4">
+                  <div className="rounded-[20px] bg-surface-2 p-4">
                     <p className="text-xs text-muted">{t('attendance.attendanceRate')}</p>
-                    <p className="mt-1 text-2xl font-semibold">
+                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
                       {data.periodStats.attendanceRate === null
                         ? '—'
                         : formatPercent(data.periodStats.attendanceRate, locale)}
@@ -564,50 +598,60 @@ export default async function DashboardPage({
               <h2 id="today-overview" className={sectionTitleClass}>
                 {t('dashboard.todayOverview')}
               </h2>
-              <span className="text-[11px] text-muted">{todayLabel}</span>
+              <span className="text-[11px] font-medium text-muted">{todayLabel}</span>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
-              <StatCard
-                label={t('dashboard.pendingApprovals')}
-                value={data.counts.pendingApprovals}
-                hint={t('dashboard.pendingApprovalsHint')}
-                icon={BadgeCheck}
-                tone="warning"
+            <div className={statGridClass}>
+              <StatStrip
+                label={t('dashboard.todayOverview')}
+                items={[
+                  {
+                    label: t('dashboard.pendingApprovals'),
+                    value: data.counts.pendingApprovals,
+                    hint: t('dashboard.pendingApprovalsHint'),
+                    icon: BadgeCheck,
+                    tone: 'warning',
+                  },
+                  {
+                    label: t('dashboard.overdueTasks'),
+                    value: data.counts.overdueTasks,
+                    hint: t('dashboard.overdueTasksHint'),
+                    icon: CalendarClock,
+                    tone: 'danger',
+                  },
+                  {
+                    label: t('dashboard.completedToday'),
+                    value: data.completedToday,
+                    hint: t('dashboard.completedTodayHint'),
+                    icon: CheckCircle2,
+                    tone: 'success',
+                  },
+                ]}
               />
-              <StatCard
-                label={t('dashboard.overdueTasks')}
-                value={data.counts.overdueTasks}
-                hint={t('dashboard.overdueTasksHint')}
-                icon={CalendarClock}
-                tone="danger"
-              />
-              <StatCard
-                label={t('dashboard.completedToday')}
-                value={data.completedToday}
-                hint={t('dashboard.completedTodayHint')}
-                icon={CheckCircle2}
-                tone="success"
-              />
-              <StatCard
-                label={t('dashboard.attendanceToday')}
-                value={data.counts.checkedInToday}
-                hint={`${data.counts.lateToday} ${t('dashboard.late').toLowerCase()}`}
-                icon={Clock}
-                tone="primary"
-              />
-              <StatCard
-                label={t('dashboard.workingNow')}
-                value={data.workingNow.length}
-                hint={t('dashboard.workingNowHint')}
-                icon={UserCheck}
-                tone="info"
-              />
-              <StatCard
-                label={t('dashboard.activeTasks')}
-                value={data.counts.openTasks}
-                hint={t('dashboard.openTasksHint')}
-                icon={ListChecks}
-                tone="primary"
+              <StatStrip
+                label={t('dashboard.todayOverview')}
+                items={[
+                  {
+                    label: t('dashboard.attendanceToday'),
+                    value: data.counts.checkedInToday,
+                    hint: `${data.counts.lateToday} ${t('dashboard.late').toLowerCase()}`,
+                    icon: Clock,
+                    tone: 'primary',
+                  },
+                  {
+                    label: t('dashboard.workingNow'),
+                    value: data.workingNow.length,
+                    hint: t('dashboard.workingNowHint'),
+                    icon: UserCheck,
+                    tone: 'info',
+                  },
+                  {
+                    label: t('dashboard.activeTasks'),
+                    value: data.counts.openTasks,
+                    hint: t('dashboard.openTasksHint'),
+                    icon: ListChecks,
+                    tone: 'primary',
+                  },
+                ]}
               />
             </div>
           </section>
@@ -616,7 +660,7 @@ export default async function DashboardPage({
             <h2 id="today-lists" className="sr-only">
               {t('dashboard.todayOverview')}
             </h2>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {/* Pending approvals */}
               <Card>
                 <CardHeader>
@@ -624,38 +668,38 @@ export default async function DashboardPage({
                     <CardTitle>{t('dashboard.recentSubmissions')}</CardTitle>
                     <CardDescription>{t('tasks.pendingReview')}</CardDescription>
                   </div>
-                  <Link
-                    href="/approvals"
-                    className="text-xs font-semibold text-primary hover:underline"
-                  >
-                    {t('nav.approvals')}
-                  </Link>
+                  <CardLink href="/approvals">{t('nav.approvals')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   {data.pending.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted">
-                      {t('dashboard.noSubmissions')}
-                    </p>
+                    <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                      <span className="flex size-10 items-center justify-center rounded-full bg-warning-soft text-warning">
+                        <BadgeCheck className="size-[18px]" aria-hidden />
+                      </span>
+                      <p className="text-sm text-muted">{t('dashboard.noSubmissions')}</p>
+                    </div>
                   ) : (
                     <ul className="space-y-2">
                       {data.pending.map((item) => (
                         <li key={item.submissionId}>
                           <Link
                             href={`/tasks/${item.taskId}`}
-                            className="native-tap flex items-center gap-3 rounded-2xl border border-border bg-surface-2 p-3 transition hover:border-primary/40"
+                            className="native-tap group flex items-center gap-3 rounded-[20px] border border-border/70 bg-surface-2/70 p-3 transition hover:border-primary/40 hover:bg-surface-2"
                           >
-                            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/14 text-warning">
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
                               <BadgeCheck className="size-[18px]" aria-hidden />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold">
+                              <span className="block truncate text-[13px] font-semibold sm:text-sm">
                                 {item.taskTitle}
                               </span>
                               <span className="mt-0.5 block truncate text-xs text-muted">
                                 {item.employeeName} · {formatRelative(item.submittedAt, locale)}
                               </span>
                             </span>
-                            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                              <ArrowRight className="size-4" aria-hidden />
+                            </span>
                           </Link>
                         </li>
                       ))}
@@ -665,17 +709,15 @@ export default async function DashboardPage({
               </Card>
 
               {/* Overdue tasks */}
-              <Card className={data.overdueList.length > 0 ? 'border-danger/25' : undefined}>
+              <Card className={data.overdueList.length > 0 ? 'border-danger/30' : undefined}>
                 <CardHeader>
                   <div>
                     <CardTitle>{t('dashboard.overdueTasks')}</CardTitle>
                     <CardDescription>{t('dashboard.overdueTasksHint')}</CardDescription>
                   </div>
-                  <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
-                    {t('nav.tasks')}
-                  </Link>
+                  <CardLink href="/tasks">{t('nav.tasks')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardTaskList
                     items={data.overdueList}
                     t={t}
@@ -693,14 +735,9 @@ export default async function DashboardPage({
                     <CardTitle>{t('dashboard.workingNow')}</CardTitle>
                     <CardDescription>{t('dashboard.workingNowHint')}</CardDescription>
                   </div>
-                  <Link
-                    href="/attendance"
-                    className="text-xs font-semibold text-primary hover:underline"
-                  >
-                    {t('nav.attendance')}
-                  </Link>
+                  <CardLink href="/attendance">{t('nav.attendance')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardWorkingList
                     items={data.workingNow}
                     t={t}
@@ -717,8 +754,9 @@ export default async function DashboardPage({
                     <CardTitle>{t('dashboard.attendanceExceptions')}</CardTitle>
                     <CardDescription>{t('dashboard.attendanceExceptionsHint')}</CardDescription>
                   </div>
+                  <CardLink href="/attendance">{t('nav.attendance')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardExceptionsList
                     items={data.attendanceExceptions}
                     t={t}
@@ -735,11 +773,9 @@ export default async function DashboardPage({
                     <CardTitle>{t('dashboard.upcomingDeadlines')}</CardTitle>
                     <CardDescription>{t('dashboard.upcomingHint')}</CardDescription>
                   </div>
-                  <Link href="/tasks" className="text-xs font-semibold text-primary hover:underline">
-                    {t('nav.tasks')}
-                  </Link>
+                  <CardLink href="/tasks">{t('nav.tasks')}</CardLink>
                 </CardHeader>
-                <CardContent className="pt-2">
+                <CardContent className="pt-3">
                   <DashboardTaskList
                     items={data.upcoming}
                     t={t}
@@ -761,47 +797,59 @@ export default async function DashboardPage({
               <p className="mt-0.5 text-xs text-muted">{rangeLabel}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
-              <StatCard
-                label={t('dashboard.totalStores')}
-                value={data.counts.stores}
-                hint={t('dashboard.storesActive', { count: data.counts.activeStores })}
-                icon={Store}
-                tone="primary"
+            <div className={statGridClass}>
+              <StatStrip
+                label={t('dashboard.periodAnalysis')}
+                items={[
+                  {
+                    label: t('dashboard.totalStores'),
+                    value: data.counts.stores,
+                    hint: t('dashboard.storesActive', { count: data.counts.activeStores }),
+                    icon: Store,
+                    tone: 'primary',
+                  },
+                  {
+                    label: t('dashboard.totalEmployees'),
+                    value: data.counts.employees,
+                    hint: `${data.counts.activeEmployees} ${t('common.active').toLowerCase()}`,
+                    icon: Users,
+                    tone: 'info',
+                  },
+                  {
+                    label: t('dashboard.completedInRange'),
+                    value: data.periodStats.completedInRange,
+                    icon: CheckCircle2,
+                    tone: 'success',
+                  },
+                ]}
               />
-              <StatCard
-                label={t('dashboard.totalEmployees')}
-                value={data.counts.employees}
-                hint={`${data.counts.activeEmployees} ${t('common.active').toLowerCase()}`}
-                icon={Users}
-                tone="info"
-              />
-              <StatCard
-                label={t('dashboard.completedInRange')}
-                value={data.periodStats.completedInRange}
-                icon={CheckCircle2}
-                tone="success"
-              />
-              <StatCard
-                label={t('attendance.presentDays')}
-                value={data.periodStats.attendanceDays}
-                hint={`${data.periodStats.lateDays} ${t('dashboard.late').toLowerCase()}`}
-                icon={Clock}
-                tone="primary"
-              />
-              <StatCard
-                label={t('dashboard.attendanceRate')}
-                value={
-                  data.periodStats.attendanceRate === null ? '—' : `${data.periodStats.attendanceRate}%`
-                }
-                icon={BadgeCheck}
-                tone="neutral"
-              />
-              <StatCard
-                label={t('dashboard.avgScore')}
-                value={data.periodStats.avgScore === null ? '—' : `${data.periodStats.avgScore}%`}
-                icon={TrendingUp}
-                tone="info"
+              <StatStrip
+                label={t('dashboard.periodAnalysis')}
+                items={[
+                  {
+                    label: t('attendance.presentDays'),
+                    value: data.periodStats.attendanceDays,
+                    hint: `${data.periodStats.lateDays} ${t('dashboard.late').toLowerCase()}`,
+                    icon: Clock,
+                    tone: 'primary',
+                  },
+                  {
+                    label: t('dashboard.attendanceRate'),
+                    value:
+                      data.periodStats.attendanceRate === null
+                        ? '—'
+                        : `${data.periodStats.attendanceRate}%`,
+                    icon: BadgeCheck,
+                    tone: 'neutral',
+                  },
+                  {
+                    label: t('dashboard.avgScore'),
+                    value:
+                      data.periodStats.avgScore === null ? '—' : `${data.periodStats.avgScore}%`,
+                    icon: TrendingUp,
+                    tone: 'info',
+                  },
+                ]}
               />
             </div>
 
@@ -811,11 +859,9 @@ export default async function DashboardPage({
                   <CardTitle>{t('dashboard.performanceRanking')}</CardTitle>
                   <CardDescription>{t('performance.rankingHint')}</CardDescription>
                 </div>
-                <Link href="/performance" className="text-xs font-semibold text-primary hover:underline">
-                  {t('nav.performance')}
-                </Link>
+                <CardLink href="/performance">{t('nav.performance')}</CardLink>
               </CardHeader>
-              <CardContent className="pt-2">
+              <CardContent className="pt-3">
                 {data.ranking.length === 0 ? (
                   <EmptyState
                     icon={<TrendingUp className="size-5" aria-hidden />}
@@ -829,9 +875,16 @@ export default async function DashboardPage({
                       {data.ranking.map((row, index) => (
                         <li
                           key={row.id}
-                          className="flex items-center gap-3 rounded-2xl border border-border bg-surface-2 p-3"
+                          className="flex items-center gap-3 rounded-[20px] border border-border/70 bg-surface-2/70 p-3"
                         >
-                          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary">
+                          <span
+                            className={cn(
+                              'flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold',
+                              index < 3
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-surface-3 text-muted',
+                            )}
+                          >
                             {index + 1}
                           </span>
                           <div className="min-w-0 flex-1">

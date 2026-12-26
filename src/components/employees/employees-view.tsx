@@ -114,14 +114,14 @@ export function EmployeesView({
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:max-w-xs">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted"
               aria-hidden
             />
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t('employees.searchPlaceholder')}
-              className="pl-9"
+              className="h-12 bg-surface pl-10 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_18px_36px_-28px_rgb(var(--shadow-color)/0.35)]"
               aria-label={t('common.search')}
             />
           </div>
@@ -178,7 +178,7 @@ export function EmployeesView({
       ) : (
         <>
           {/* Mobile: employee cards (no horizontal table scroll) */}
-          <div className="grid gap-3 sm:hidden">
+          <div className="grid grid-cols-1 gap-3 sm:hidden">
             {filtered.map((employee) => (
               <Card key={employee.id}>
                 <CardContent className="p-4">
@@ -231,14 +231,14 @@ export function EmployeesView({
                   <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/70 pt-3">
                     <Link
                       href={`/employees/${employee.id}`}
-                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-primary-soft px-3 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary-soft px-3 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
                     >
                       <UserRound className="size-3.5 shrink-0" aria-hidden />
                       {t('employees.viewProfile')}
                     </Link>
                     <Link
                       href={`/tasks?assignee=${employee.id}`}
-                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold transition hover:border-primary/40"
+                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-xs font-semibold transition hover:border-primary/40"
                     >
                       <ListChecks className="size-3.5 shrink-0" aria-hidden />
                       {t('employees.relatedTasks')}
@@ -319,7 +319,7 @@ export function EmployeesView({
                       <div className="inline-flex items-center gap-2">
                         <Link
                           href={`/employees/${employee.id}`}
-                          className="inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium text-muted transition hover:bg-surface-3 hover:text-foreground"
+                          className="inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-primary transition hover:bg-primary-soft"
                         >
                           {t('common.view')}
                         </Link>
@@ -379,7 +379,7 @@ export function EmployeesView({
           }
         >
           <div className="space-y-3">
-            <div className="rounded-xl border border-border bg-surface-2 p-4">
+            <div className="rounded-[20px] border border-border bg-surface-2 p-4">
               <p className="text-xs text-muted">{t('common.email')}</p>
               <p className="mt-0.5 font-medium break-all">{credentials.email}</p>
               <p className="mt-3 text-xs text-muted">{t('employees.passwordGenerated')}</p>
@@ -554,7 +554,7 @@ function CreateEmployeeModal({
         <fieldset>
           <legend className="mb-1.5 text-sm font-medium">{t('employees.inviteMethod')}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-[18px] border border-border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
               <input type="radio" value="invite" className="mt-0.5 accent-primary" {...register('mode')} />
               <span>
                 <span className="block font-medium">{t('employees.inviteByEmail')}</span>
@@ -563,7 +563,7 @@ function CreateEmployeeModal({
                 </span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-[18px] border border-border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
               <input type="radio" value="password" className="mt-0.5 accent-primary" {...register('mode')} />
               <span>
                 <span className="block font-medium">{t('employees.createWithPassword')}</span>

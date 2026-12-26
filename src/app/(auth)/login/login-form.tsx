@@ -73,7 +73,7 @@ export function LoginForm({
       <Field label={t('auth.emailLabel')} htmlFor="email" error={errors.email?.message} required>
         <div className="relative">
           <Mail
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted"
             aria-hidden
           />
           <Input
@@ -81,7 +81,7 @@ export function LoginForm({
             type="email"
             autoComplete="email"
             placeholder="name@company.uz"
-            className="pl-9"
+            className="pl-11"
             aria-invalid={Boolean(errors.email)}
             disabled={!configured || submitting}
             {...register('email')}
@@ -92,7 +92,7 @@ export function LoginForm({
       <Field label={t('auth.passwordLabel')} htmlFor="password" error={errors.password?.message} required>
         <div className="relative">
           <Lock
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted"
             aria-hidden
           />
           <Input
@@ -100,7 +100,7 @@ export function LoginForm({
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
             placeholder="••••••••"
-            className="pr-10 pl-9"
+            className="pr-12 pl-11"
             aria-invalid={Boolean(errors.password)}
             disabled={!configured || submitting}
             {...register('password')}
@@ -108,7 +108,7 @@ export function LoginForm({
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-muted transition hover:bg-surface-3 hover:text-foreground"
+            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-2 text-muted transition hover:bg-surface-3 hover:text-foreground"
             aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
           >
             {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}

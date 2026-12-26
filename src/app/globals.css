@@ -3,67 +3,87 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f2f4f9;
+  /* Light theme — soft mint surfaces, navy ink, deep teal actions */
+  --background: #eef5f2;
   --surface: #ffffff;
-  --surface-2: #f7f9fc;
-  --surface-3: #edf0f7;
-  --foreground: #0a1020;
-  --muted: #687187;
-  --border: #e4e9f2;
-  --border-strong: #d1d8e6;
-  --primary: #3f5bff;
-  --primary-hover: #2e48ee;
+  --surface-2: #f4faf7;
+  --surface-3: #e4efeb;
+  --foreground: #0e2233;
+  --muted: #536b75;
+  --border: #dbe8e3;
+  --border-strong: #bfd6cf;
+  --primary: #0d6b60;
+  --primary-hover: #0a574e;
   --primary-foreground: #ffffff;
-  --primary-soft: #edf0ff;
-  --success: #0b9f6e;
-  --success-soft: #e6f8f0;
-  --warning: #b86a00;
-  --warning-soft: #fff4df;
-  --danger: #e02424;
-  --danger-soft: #fef0ef;
-  --info: #0b7ed2;
-  --info-soft: #e8f4ff;
-  --accent-lime: #c8f15a;
-  --ring: rgba(63, 91, 255, 0.3);
-  --shadow-color: 12 20 40;
-  --chart-1: #4f6bff;
-  --chart-2: #16b981;
-  --chart-3: #f59e0b;
-  --chart-4: #ef4444;
-  --chart-5: #8b5cf6;
-  --chart-6: #06b6d4;
+  --primary-soft: #dff4ed;
+  --mint: #a8f5c0;
+  --mint-strong: #8aecae;
+  --mint-ink: #0e2233;
+  --gold: #d4af37;
+  --success: #0a7f55;
+  --success-soft: #e1f6ec;
+  --warning: #9a5b00;
+  --warning-soft: #fff2d9;
+  --danger: #c22a4a;
+  --danger-soft: #fde9ee;
+  --info: #0b6fa8;
+  --info-soft: #e2f1fb;
+  --accent-lime: #a8f5c0;
+  --ring: rgba(13, 107, 96, 0.28);
+  --shadow-color: 12 44 40;
+  --chart-1: #0d9488;
+  --chart-2: #16a97a;
+  --chart-3: #e0a106;
+  --chart-4: #d93b5c;
+  --chart-5: #6e7dff;
+  --chart-6: #2d9cdb;
+  --nav-surface: #0f2b36;
+  --sidebar-surface: #0d2833;
+  --hero-from: #c4fad5;
+  --hero-to: #a8f5c0;
+  --hero-ink: #0e2233;
 }
 
 .dark {
-  --background: #070b16;
-  --surface: #0d1424;
-  --surface-2: #111a2d;
-  --surface-3: #17223a;
-  --foreground: #eef2fb;
-  --muted: #8f9bb5;
-  --border: #1c2740;
-  --border-strong: #2a3958;
-  --primary: #7c8dff;
-  --primary-hover: #96a5ff;
-  --primary-foreground: #070b16;
-  --primary-soft: rgba(124, 141, 255, 0.14);
-  --success: #34d399;
-  --success-soft: rgba(52, 211, 153, 0.12);
-  --warning: #fbbf24;
-  --warning-soft: rgba(251, 191, 36, 0.12);
-  --danger: #f87171;
-  --danger-soft: rgba(248, 113, 113, 0.12);
-  --info: #38bdf8;
-  --info-soft: rgba(56, 189, 248, 0.12);
-  --accent-lime: #c8f15a;
-  --ring: rgba(124, 141, 255, 0.42);
-  --shadow-color: 0 0 0;
-  --chart-1: #7c8dff;
-  --chart-2: #34d399;
-  --chart-3: #fbbf24;
-  --chart-4: #f87171;
-  --chart-5: #a78bfa;
-  --chart-6: #38bdf8;
+  /* Dark theme — deep teal/navy canvas, elevated teal cards, mint accent */
+  --background: #0c2731;
+  --surface: #143a4a;
+  --surface-2: #1a4456;
+  --surface-3: #234f63;
+  --foreground: #ecfaf2;
+  --muted: #9bbcc5;
+  --border: #22495c;
+  --border-strong: #33637a;
+  --primary: #a8f5c0;
+  --primary-hover: #c2fad4;
+  --primary-foreground: #0e2233;
+  --primary-soft: rgba(168, 245, 192, 0.14);
+  --mint: #a8f5c0;
+  --mint-strong: #c4fad4;
+  --mint-ink: #0e2233;
+  --gold: #d4af37;
+  --success: #6fe3a6;
+  --success-soft: rgba(111, 227, 166, 0.14);
+  --warning: #f5b942;
+  --warning-soft: rgba(245, 185, 66, 0.15);
+  --danger: #ff8299;
+  --danger-soft: rgba(255, 130, 153, 0.15);
+  --info: #62b8f5;
+  --info-soft: rgba(98, 184, 245, 0.15);
+  --accent-lime: #a8f5c0;
+  --ring: rgba(168, 245, 192, 0.4);
+  --shadow-color: 2 14 20;
+  --chart-1: #a8f5c0;
+  --chart-2: #4fc3f7;
+  --chart-3: #f5b942;
+  --chart-4: #f45b80;
+  --chart-5: #8e9bff;
+  --chart-6: #c4a7ff;
+  --nav-surface: #0a232d;
+  --sidebar-surface: #0b2530;
+  --hero-from: #c4fad5;
+  --hero-to: #a8f5c0;
+  --hero-ink: #0e2233;
 }
 
 @theme inline {
@@ -79,6 +99,10 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-mint: var(--mint);
+  --color-mint-strong: var(--mint-strong);
+  --color-mint-ink: var(--mint-ink);
+  --color-gold: var(--gold);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -89,8 +113,8 @@
   --color-info-soft: var(--info-soft);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius-xl: 0.875rem;
-  --radius-2xl: 1.125rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
   --radius-3xl: 1.5rem;
 }
 
@@ -184,6 +208,22 @@
     background-size: 44px 44px;
   }
 
+  /* Signature mint hero surface from the reference design. */
+  .bg-hero-mint {
+    background-image:
+      radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 46%),
+      linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%);
+    color: var(--hero-ink);
+  }
+
+  /* Deep teal feature tile (always dark, both themes). */
+  .tile-deep {
+    background-image:
+      radial-gradient(90% 120% at 100% 0%, rgba(168, 245, 192, 0.16) 0%, rgba(168, 245, 192, 0) 55%),
+      linear-gradient(140deg, #1b4a5e 0%, #123746 55%, #0c2731 100%);
+    color: #ecfaf2;
+  }
+
   .text-balance {
     text-wrap: balance;
   }
@@ -219,7 +259,7 @@
   }
 
   .glass {
-    background: color-mix(in oklab, var(--surface) 82%, transparent);
+    background: color-mix(in oklab, var(--background) 82%, transparent);
     backdrop-filter: saturate(140%) blur(18px);
     -webkit-backdrop-filter: saturate(140%) blur(18px);
   }

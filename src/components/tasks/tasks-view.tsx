@@ -17,6 +17,7 @@ import {
 import { useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Badge, PRIORITY_TONE, TASK_STATUS_TONE } from '@/components/ui/badge';
+import { DateBlock } from '@/components/ui/date-block';
 import { Button, Card, CardContent, EmptyState, Input, Select } from '@/components/ui/primitives';
 import { refreshOverdueTasksAction } from '@/actions/tasks';
 import { isTaskOverdue, isTaskOpen } from '@/lib/domain';
@@ -46,13 +47,6 @@ const ALL_STATUSES: TaskStatus[] = [
   'overdue',
   'cancelled',
 ];
-
-const PRIORITY_ICON_TONE: Record<TaskPriority, string> = {
-  low: 'bg-surface-3 text-muted',
-  medium: 'bg-info/12 text-info',
-  high: 'bg-warning/14 text-warning',
-  critical: 'bg-danger/14 text-danger',
-};
 
 export function effectiveTaskStatus(task: { status: TaskStatus; deadline: string }): TaskStatus {
   if (isTaskOverdue(task)) return 'overdue';
@@ -153,9 +147,9 @@ export function TasksView({
     <div>
       {/* Search is always visible; secondary filters collapse on mobile. */}
       <div className="mb-3 flex items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+        <div className="relative min-w-0 flex-1 sm:max-w-sm">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted"
             aria-hidden
           />
           <Input
@@ -163,7 +157,7 @@ export function TasksView({
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('tasks.searchPlaceholder')}
             aria-label={t('common.search')}
-            className="pl-9"
+            className="h-12 bg-surface pl-10 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_18px_36px_-28px_rgb(var(--shadow-color)/0.35)]"
           />
         </div>
         <button
@@ -172,7 +166,7 @@ export function TasksView({
           aria-expanded={filtersOpen}
           aria-controls="task-filters"
           className={cn(
-            'native-tap inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors sm:hidden',
+            'native-tap inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold shadow-[0_18px_36px_-28px_rgb(var(--shadow-color)/0.35)] transition-colors sm:hidden',
             activeFilterCount > 0 || filtersOpen
               ? 'border-primary/40 bg-primary-soft text-primary'
               : 'border-border bg-surface text-foreground',
@@ -191,7 +185,7 @@ export function TasksView({
       <div
         id="task-filters"
         className={cn(
-          'mb-3 rounded-2xl border border-border bg-surface p-3 sm:mb-3 sm:border-0 sm:bg-transparent sm:p-0',
+          'mb-3 rounded-[24px] border border-border/80 bg-surface p-3 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_22px_48px_-34px_rgb(var(--shadow-color)/0.35)] sm:mb-3 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none',
           filtersOpen ? 'block' : 'hidden sm:block',
         )}
       >
@@ -340,22 +334,23 @@ export function TasksView({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {filtered.map((task) => {
             const effective = effectiveTaskStatus(task);
             const open = isTaskOpen(effective);
+            const dateTone =
+              effective === 'overdue'
+                ? 'danger'
+                : effective === 'approved'
+                  ? 'success'
+                  : effective === 'cancelled' || effective === 'rejected'
+                    ? 'muted'
+                    : 'primary';
             return (
-              <Card key={task.id}>
+              <Card key={task.id} className="transition-colors hover:border-primary/30">
                 <CardContent className="p-4 sm:p-5">
                   <div className="flex items-start gap-3">
-                    <span
-                      className={cn(
-                        'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                        PRIORITY_ICON_TONE[task.priority],
-                      )}
-                    >
-                      <ListChecks className="size-[18px]" aria-hidden />
-                    </span>
+                    <DateBlock value={task.deadline} locale={locale} tone={dateTone} className="size-[56px]" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge tone={TASK_STATUS_TONE[effective]}>
@@ -367,7 +362,7 @@ export function TasksView({
                       </div>
                       <Link
                         href={`/tasks/${task.id}`}
-                        className="mt-1.5 block text-[15px] leading-snug font-semibold break-words hover:text-primary sm:text-base"
+                        className="mt-2 block text-[15px] leading-snug font-bold break-words hover:text-primary sm:text-base"
                       >
                         {task.title}
                       </Link>
@@ -395,7 +390,7 @@ export function TasksView({
                   <div className="mt-3 flex justify-end border-t border-border/70 pt-3">
                     <Link
                       href={`/tasks/${task.id}`}
-                      className="native-tap inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary-soft px-3 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                      className="native-tap inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-soft px-4 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
                     >
                       {open ? t('tasks.viewTask') : t('common.details')}
                       <ArrowRight className="size-3.5" aria-hidden />
