@@ -2,8 +2,8 @@ import type { Dictionary } from './index';
 
 const uz: Dictionary = {
   brand: {
-    appName: 'AndroDex',
-    tagline: 'Do‘konlar, vazifalar va xodimlarni boshqarish',
+    appName: 'HUMAN',
+    tagline: 'Work Smarter. Achieve More.',
     footerNote: 'Chakana savdo jamoalari uchun xavfsiz operatsion platforma.',
   },
   common: {
@@ -104,7 +104,7 @@ const uz: Dictionary = {
   },
   auth: {
     loginTitle: 'Xush kelibsiz',
-    loginSubtitle: 'AndroDex ish maydoniga kiring',
+    loginSubtitle: 'HUMAN ish maydoniga kiring',
     emailLabel: 'Elektron pochta',
     passwordLabel: 'Parol',
     signIn: 'Kirish',
@@ -138,7 +138,7 @@ const uz: Dictionary = {
     badge: 'Chakana savdo operatsiyalari platformasi',
     headline: 'Barcha do‘konlar, vazifalar va smenalarni bir joydan boshqaring.',
     subheadline:
-      'AndroDex bosh ofis, do‘kon boshqaruvchilari va xodimlarni vazifalar, dalillarga asoslangan tasdiqlash, davomat va samaradorlik orqali real vaqtda bog‘laydi.',
+      'HUMAN bosh ofis, do‘kon boshqaruvchilari va xodimlarni vazifalar, dalillarga asoslangan tasdiqlash, davomat va samaradorlik orqali real vaqtda bog‘laydi.',
     feature1Title: 'Dalilli vazifalar',
     feature1Desc: 'Ish tayinlang, foto-dalil to‘plang va to‘liq tarix bilan tasdiqlang yoki rad eting.',
     feature2Title: 'Ishonchli davomat',

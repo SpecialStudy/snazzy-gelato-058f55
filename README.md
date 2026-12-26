@@ -1,4 +1,6 @@
-# AndroDex
+# HUMAN
+
+**Work Smarter. Achieve More.** (formerly AndroDex)
 
 Retail workforce & store operations platform: stores, employees, tasks with a strict review workflow, GPS-geofenced attendance, plans, performance scoring, bonus/penalty proposals, notifications, reports and audit logs.
 

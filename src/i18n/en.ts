@@ -1,7 +1,7 @@
 const en = {
   brand: {
-    appName: 'AndroDex',
-    tagline: 'Retail workforce, store & task management',
+    appName: 'HUMAN',
+    tagline: 'Work Smarter. Achieve More.',
     footerNote: 'Secure operations platform for retail teams.',
   },
   common: {
@@ -102,7 +102,7 @@ const en = {
   },
   auth: {
     loginTitle: 'Welcome back',
-    loginSubtitle: 'Sign in to your AndroDex workspace',
+    loginSubtitle: 'Sign in to your HUMAN workspace',
     emailLabel: 'Email',
     passwordLabel: 'Password',
     signIn: 'Sign in',
@@ -136,7 +136,7 @@ const en = {
     badge: 'Retail operations platform',
     headline: 'Run every store, task and shift from one place.',
     subheadline:
-      'AndroDex connects head office, store managers and frontline staff with tasks, evidence-based approvals, attendance and performance in real time.',
+      'HUMAN connects head office, store managers and frontline staff with tasks, evidence-based approvals, attendance and performance in real time.',
     feature1Title: 'Tasks with proof',
     feature1Desc: 'Assign work, collect photo evidence and approve or reject with a full audit trail.',
     feature2Title: 'Attendance you can trust',

@@ -591,7 +591,7 @@ export function ProfileView({ profile, quickLinks }: { profile: Profile; quickLi
         <CardContent className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
           <span
             aria-hidden
-            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#0e2233] text-lg font-bold text-[#a8f5c0] shadow-[0_14px_28px_-16px_rgba(14,34,51,0.7)] ring-2 ring-white/60"
+            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-[#17112b] text-lg font-bold text-[#c4b5fd] shadow-[0_14px_28px_-16px_rgba(23,17,43,0.7)] ring-2 ring-white/60"
           >
             {profile.full_name
               .trim()
@@ -602,14 +602,14 @@ export function ProfileView({ profile, quickLinks }: { profile: Profile; quickLi
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold tracking-tight text-[#0e2233] sm:text-xl">
+              <h2 className="text-lg font-bold tracking-tight text-[#17112b] sm:text-xl">
                 {profile.full_name}
               </h2>
-              <span className="inline-flex rounded-full bg-[#0e2233] px-2.5 py-0.5 text-[10px] font-bold text-[#a8f5c0]">
+              <span className="inline-flex rounded-full bg-[#17112b] px-2.5 py-0.5 text-[10px] font-bold text-[#c4b5fd]">
                 {t(`roles.${profile.role}`)}
               </span>
             </div>
-            <p className="mt-1 text-[13px] break-all text-[#0e2233]/75">
+            <p className="mt-1 text-[13px] break-all text-[#17112b]/75">
               {profile.email}
               {profile.phone ? ` · ${profile.phone}` : ''}
             </p>

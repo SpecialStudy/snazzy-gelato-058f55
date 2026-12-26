@@ -138,7 +138,7 @@ export function buildPdfReport(report: ReportModel): Buffer {
   doc.setTextColor(107, 114, 128);
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);
-    doc.text(`AndroDex · ${safePdfText(report.title)}`, margin, pageHeight - 16);
+    doc.text(`HUMAN · ${safePdfText(report.title)}`, margin, pageHeight - 16);
     doc.text(`${page} / ${pages}`, pageWidth - margin, pageHeight - 16, { align: 'right' });
   }
 

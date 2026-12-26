@@ -13,7 +13,7 @@ interface ListenerHandle {
   remove: () => Promise<void>;
 }
 
-const CHANNEL_NAME = 'AndroDex';
+const CHANNEL_NAME = 'HUMAN';
 const CHANNEL_DESCRIPTION = 'Vazifalar, tasdiqlashlar va davomat bildirishnomalari';
 
 /**

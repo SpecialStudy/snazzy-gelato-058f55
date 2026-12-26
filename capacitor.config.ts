@@ -3,7 +3,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'uz.androdex.app',
-  appName: 'AndroDex',
+  appName: 'HUMAN',
   webDir: 'capacitor-web',
   server: {
     // Online-only Android wrapper: the WebView loads the production web app.
@@ -13,7 +13,7 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#07060c',
   },
   plugins: {
     PushNotifications: {

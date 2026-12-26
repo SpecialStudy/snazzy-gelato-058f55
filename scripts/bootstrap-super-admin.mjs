@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Create or promote an AndroDex super administrator.
+ * Create or promote a HUMAN super administrator.
  *
  * Usage:
  *   SUPABASE_URL / NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY must be set.

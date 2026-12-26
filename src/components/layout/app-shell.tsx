@@ -217,19 +217,19 @@ export function AppShell({
       {/* Desktop sidebar — deep teal command rail */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] flex-col overflow-hidden bg-[var(--sidebar-surface)] text-slate-100 lg:flex">
         <div
-          className="pointer-events-none absolute -top-24 -left-10 size-72 rounded-full bg-[#a8f5c0]/15 blur-3xl"
+          className="pointer-events-none absolute -top-24 -left-10 size-72 rounded-full bg-[#c4b5fd]/15 blur-3xl"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-[#2d9cdb]/15 blur-3xl"
+          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-[#a855f7]/15 blur-3xl"
           aria-hidden
         />
         <div className="relative flex h-[72px] shrink-0 items-center gap-2.5 px-5">
           <Link href="/dashboard" className="inline-flex items-center gap-2.5">
             <BrandMark className="size-10 rounded-[14px]" />
             <span className="flex flex-col leading-tight">
-              <span className="text-[17px] font-bold tracking-tight text-white">AndroDex</span>
-              <span className="text-[10px] font-semibold tracking-[0.12em] text-[#a8f5c0]/75 uppercase">
+              <span className="text-[17px] font-bold tracking-tight text-white">{dict.brand.appName}</span>
+              <span className="text-[10px] font-semibold tracking-[0.12em] text-[#c4b5fd]/75 uppercase">
                 {dict.roles[user.role]}
               </span>
             </span>
@@ -294,7 +294,7 @@ export function AppShell({
 
         <div className="relative p-3">
           <div className="flex items-center gap-3 rounded-[22px] border border-white/10 bg-white/[0.06] px-3 py-2.5">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b]">
               {initials(user.fullName)}
             </span>
             <div className="min-w-0 flex-1">
@@ -311,7 +311,7 @@ export function AppShell({
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
             <BrandMark className="size-9 rounded-[12px]" />
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-[15px] font-bold tracking-tight">AndroDex</span>
+              <span className="truncate text-[15px] font-bold tracking-tight">{dict.brand.appName}</span>
               <span className="truncate text-[10px] font-medium text-muted">{pageTitle}</span>
             </span>
           </Link>
@@ -322,7 +322,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label={dict.nav.more}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233] shadow-[0_8px_18px_-10px_rgba(13,107,96,0.6)] ring-1 ring-white/50"
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.6)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </button>
@@ -331,7 +331,7 @@ export function AppShell({
                 href="/profile"
                 aria-label={dict.nav.profile}
                 aria-current={matchesPath(pathname, '/profile') ? 'page' : undefined}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233] shadow-[0_8px_18px_-10px_rgba(13,107,96,0.6)] ring-1 ring-white/50"
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.6)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </Link>
@@ -466,7 +466,7 @@ function MobileTabBar({
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:hidden">
       <nav
         aria-label="Mobile navigation"
-        className="pointer-events-auto mx-auto grid max-w-md auto-cols-fr grid-flow-col gap-1 rounded-full border border-white/10 bg-[var(--nav-surface)]/95 p-1.5 shadow-[0_24px_52px_-16px_rgba(3,20,28,0.75)] backdrop-blur-xl"
+        className="pointer-events-auto mx-auto grid max-w-md auto-cols-fr grid-flow-col gap-1 rounded-full border border-white/10 bg-[var(--nav-surface)]/95 p-1.5 shadow-[0_24px_52px_-16px_rgba(5,4,10,0.75)] backdrop-blur-xl"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -589,11 +589,11 @@ function MobileSheet({
         role="dialog"
         aria-modal="true"
         aria-label={dict.nav.more}
-        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[32px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(2,14,20,0.6)]"
+        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[32px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(5,4,10,0.6)]"
       >
         <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" aria-hidden />
         <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-sm font-bold text-[#0e2233] ring-1 ring-white/50">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-sm font-bold text-[#17112b] ring-1 ring-white/50">
             {initials(user.fullName)}
           </span>
           <div className="min-w-0 flex-1">
@@ -904,7 +904,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#c9fbdb] via-[#a8f5c0] to-[#6fe0a8] text-[11px] font-bold text-[#0e2233]">
+        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b]">
           {initials(user.fullName)}
         </span>
         <span className="max-w-32 truncate text-sm font-semibold">{user.fullName}</span>

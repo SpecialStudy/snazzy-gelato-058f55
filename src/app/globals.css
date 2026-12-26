@@ -3,23 +3,26 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Light theme — soft mint surfaces, navy ink, deep teal actions */
-  --background: #eef5f2;
+  /* Light theme — soft lavender paper, ink text, violet actions (black logo) */
+  --background: #f6f5fb;
   --surface: #ffffff;
-  --surface-2: #f4faf7;
-  --surface-3: #e4efeb;
-  --foreground: #0e2233;
-  --muted: #536b75;
-  --border: #dbe8e3;
-  --border-strong: #bfd6cf;
-  --primary: #0d6b60;
-  --primary-hover: #0a574e;
+  --surface-2: #f1effa;
+  --surface-3: #e7e4f5;
+  --foreground: #100d1c;
+  --muted: #5f5a78;
+  --border: #e2dff0;
+  --border-strong: #c8c3e2;
+  --primary: #5b3df5;
+  --primary-hover: #492bd6;
   --primary-foreground: #ffffff;
-  --primary-soft: #dff4ed;
-  --mint: #a8f5c0;
-  --mint-strong: #8aecae;
-  --mint-ink: #0e2233;
-  --gold: #d4af37;
+  --primary-soft: #ede9ff;
+  --brand: #6d4df6;
+  --brand-2: #a855f7;
+  /* Legacy alias names kept so existing utility classes pick up the violet accent. */
+  --mint: #5b3df5;
+  --mint-strong: #7c5cff;
+  --mint-ink: #ffffff;
+  --gold: #a855f7;
   --success: #0a7f55;
   --success-soft: #e1f6ec;
   --warning: #9a5b00;
@@ -28,62 +31,64 @@
   --danger-soft: #fde9ee;
   --info: #0b6fa8;
   --info-soft: #e2f1fb;
-  --accent-lime: #a8f5c0;
-  --ring: rgba(13, 107, 96, 0.28);
-  --shadow-color: 12 44 40;
-  --chart-1: #0d9488;
-  --chart-2: #16a97a;
-  --chart-3: #e0a106;
-  --chart-4: #d93b5c;
-  --chart-5: #6e7dff;
-  --chart-6: #2d9cdb;
-  --nav-surface: #0f2b36;
-  --sidebar-surface: #0d2833;
-  --hero-from: #c4fad5;
-  --hero-to: #a8f5c0;
-  --hero-ink: #0e2233;
+  --accent-lime: #7c5cff;
+  --ring: rgba(91, 61, 245, 0.28);
+  --shadow-color: 20 16 44;
+  --chart-1: #6d4df6;
+  --chart-2: #a855f7;
+  --chart-3: #0ea5e9;
+  --chart-4: #e07a2f;
+  --chart-5: #e11d74;
+  --chart-6: #14b8a6;
+  --nav-surface: #0d0a18;
+  --sidebar-surface: #0a0812;
+  --hero-from: #efeaff;
+  --hero-to: #ddd4ff;
+  --hero-ink: #17112b;
 }
 
 .dark {
-  /* Dark theme — deep teal/navy canvas, elevated teal cards, mint accent */
-  --background: #0c2731;
-  --surface: #143a4a;
-  --surface-2: #1a4456;
-  --surface-3: #234f63;
-  --foreground: #ecfaf2;
-  --muted: #9bbcc5;
-  --border: #22495c;
-  --border-strong: #33637a;
-  --primary: #a8f5c0;
-  --primary-hover: #c2fad4;
-  --primary-foreground: #0e2233;
-  --primary-soft: rgba(168, 245, 192, 0.14);
-  --mint: #a8f5c0;
-  --mint-strong: #c4fad4;
-  --mint-ink: #0e2233;
-  --gold: #d4af37;
-  --success: #6fe3a6;
-  --success-soft: rgba(111, 227, 166, 0.14);
+  /* Dark theme — near-black canvas, raised plum cards, violet accent + soft glow */
+  --background: #07060c;
+  --surface: #110f19;
+  --surface-2: #17141f;
+  --surface-3: #201c2c;
+  --foreground: #f4f2fd;
+  --muted: #a49fba;
+  --border: #242033;
+  --border-strong: #373150;
+  --primary: #8b6cf7;
+  --primary-hover: #a48bff;
+  --primary-foreground: #ffffff;
+  --primary-soft: rgba(139, 108, 247, 0.16);
+  --brand: #8b6cf7;
+  --brand-2: #c084fc;
+  --mint: #8b6cf7;
+  --mint-strong: #a78bfa;
+  --mint-ink: #ffffff;
+  --gold: #a855f7;
+  --success: #5fe3a1;
+  --success-soft: rgba(95, 227, 161, 0.14);
   --warning: #f5b942;
   --warning-soft: rgba(245, 185, 66, 0.15);
-  --danger: #ff8299;
-  --danger-soft: rgba(255, 130, 153, 0.15);
+  --danger: #ff7a93;
+  --danger-soft: rgba(255, 122, 147, 0.15);
   --info: #62b8f5;
   --info-soft: rgba(98, 184, 245, 0.15);
-  --accent-lime: #a8f5c0;
-  --ring: rgba(168, 245, 192, 0.4);
-  --shadow-color: 2 14 20;
-  --chart-1: #a8f5c0;
-  --chart-2: #4fc3f7;
-  --chart-3: #f5b942;
-  --chart-4: #f45b80;
-  --chart-5: #8e9bff;
-  --chart-6: #c4a7ff;
-  --nav-surface: #0a232d;
-  --sidebar-surface: #0b2530;
-  --hero-from: #c4fad5;
-  --hero-to: #a8f5c0;
-  --hero-ink: #0e2233;
+  --accent-lime: #a78bfa;
+  --ring: rgba(139, 108, 247, 0.42);
+  --shadow-color: 3 2 10;
+  --chart-1: #8b6cf7;
+  --chart-2: #c084fc;
+  --chart-3: #38bdf8;
+  --chart-4: #fb923c;
+  --chart-5: #f472b6;
+  --chart-6: #2dd4bf;
+  --nav-surface: #0d0a18;
+  --sidebar-surface: #0a0812;
+  --hero-from: #e6ddff;
+  --hero-to: #cbb9ff;
+  --hero-ink: #17112b;
 }
 
 @theme inline {
@@ -99,6 +104,8 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
   --color-mint: var(--mint);
   --color-mint-strong: var(--mint-strong);
   --color-mint-ink: var(--mint-ink);
@@ -208,20 +215,22 @@
     background-size: 44px 44px;
   }
 
-  /* Signature mint hero surface from the reference design. */
+  /* Signature soft-violet hero surface. */
   .bg-hero-mint {
     background-image:
       radial-gradient(120% 140% at 100% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 46%),
+      radial-gradient(70% 90% at 0% 100%, rgba(168, 85, 247, 0.18) 0%, rgba(168, 85, 247, 0) 60%),
       linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%);
     color: var(--hero-ink);
   }
 
-  /* Deep teal feature tile (always dark, both themes). */
+  /* Deep near-black feature tile with purple glow (both themes). */
   .tile-deep {
     background-image:
-      radial-gradient(90% 120% at 100% 0%, rgba(168, 245, 192, 0.16) 0%, rgba(168, 245, 192, 0) 55%),
-      linear-gradient(140deg, #1b4a5e 0%, #123746 55%, #0c2731 100%);
-    color: #ecfaf2;
+      radial-gradient(90% 120% at 100% 0%, rgba(139, 108, 247, 0.32) 0%, rgba(139, 108, 247, 0) 55%),
+      radial-gradient(70% 100% at 0% 100%, rgba(168, 85, 247, 0.22) 0%, rgba(168, 85, 247, 0) 60%),
+      linear-gradient(140deg, #241a45 0%, #151022 55%, #08070d 100%);
+    color: #f4f2fd;
   }
 
   .text-balance {

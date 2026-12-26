@@ -234,7 +234,7 @@ final class AppUpdater {
             }
             String fileName = "androdex-" + sanitizeFileName(latestVersionName) + ".apk";
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(latestApkUrl));
-            request.setTitle("AndroDex " + latestVersionName);
+            request.setTitle("HUMAN " + latestVersionName);
             request.setDescription(activity.getString(R.string.update_downloading));
             request.setMimeType("application/vnd.android.package-archive");
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);

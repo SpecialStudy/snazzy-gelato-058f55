@@ -6,12 +6,19 @@ import { getServerI18n } from '@/lib/i18n-server';
 
 export const metadata: Metadata = {
   title: {
-    default: 'AndroDex — Retail workforce & store management',
-    template: '%s · AndroDex',
+    default: 'HUMAN — Work Smarter. Achieve More.',
+    template: '%s · HUMAN',
   },
   description:
-    'AndroDex connects head office, store managers and frontline staff with tasks, approvals, attendance and performance.',
-  applicationName: 'AndroDex',
+    'HUMAN — Work Smarter. Achieve More. Connects head office, store managers and frontline staff with tasks, approvals, attendance and performance.',
+  applicationName: 'HUMAN',
+  icons: {
+    icon: [
+      { url: '/icons/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   robots: { index: false, follow: false },
 };
 
@@ -22,8 +29,8 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f2f4f9' },
-    { media: '(prefers-color-scheme: dark)', color: '#070b16' },
+    { media: '(prefers-color-scheme: light)', color: '#f6f5fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#07060c' },
   ],
 };
 

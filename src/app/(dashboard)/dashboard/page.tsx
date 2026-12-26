@@ -64,11 +64,11 @@ export const metadata: Metadata = { title: 'Dashboard' };
 const sectionTitleClass = 'text-[17px] font-bold tracking-tight sm:text-lg';
 const statGridClass = 'grid grid-cols-1 gap-3 lg:grid-cols-2';
 const heroLinkPrimary =
-  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#0e2233] px-5 text-sm font-semibold text-[#eafaf2] shadow-[0_16px_30px_-16px_rgba(14,34,51,0.8)] transition hover:bg-[#17404f] active:scale-[0.97]';
+  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#17112b] px-5 text-sm font-semibold text-[#eafaf2] shadow-[0_16px_30px_-16px_rgba(23,17,43,0.8)] transition hover:bg-[#17404f] active:scale-[0.97]';
 const heroLinkSecondary =
-  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white/70 px-4 text-sm font-semibold text-[#0e2233] ring-1 ring-[#0e2233]/10 transition hover:bg-white active:scale-[0.97]';
+  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full bg-white/70 px-4 text-sm font-semibold text-[#17112b] ring-1 ring-[#17112b]/10 transition hover:bg-white active:scale-[0.97]';
 const heroLinkGhost =
-  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[#0e2233]/80 transition hover:bg-white/50 hover:text-[#0e2233] active:scale-[0.97]';
+  'native-tap inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[#17112b]/80 transition hover:bg-white/50 hover:text-[#17112b] active:scale-[0.97]';
 
 export default async function DashboardPage({
   searchParams,
@@ -210,19 +210,19 @@ export default async function DashboardPage({
   return (
     <div>
       {/* Mint hero header */}
-      <section className="bg-hero-mint relative mb-4 overflow-hidden rounded-[28px] p-5 shadow-[0_26px_52px_-30px_rgba(13,107,96,0.6)] sm:mb-5 sm:p-7">
+      <section className="bg-hero-mint relative mb-4 overflow-hidden rounded-[28px] p-5 shadow-[0_26px_52px_-30px_rgba(91,61,245,0.6)] sm:mb-5 sm:p-7">
         <div className="pointer-events-none absolute -top-16 -right-12 size-56 rounded-full bg-white/40 blur-2xl" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-[#39c98a]/25 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-[#a855f7]/25 blur-3xl" aria-hidden />
         <div className="relative">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/60 px-3 py-1.5 text-[11px] leading-none font-semibold text-[#0e2233] ring-1 ring-[#0e2233]/10">
-              <span className="size-1.5 rounded-full bg-[#0e2233]" aria-hidden />
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/60 px-3 py-1.5 text-[11px] leading-none font-semibold text-[#17112b] ring-1 ring-[#17112b]/10">
+              <span className="size-1.5 rounded-full bg-[#17112b]" aria-hidden />
               {todayLabel}
             </span>
             <Link
               href="/notifications"
               aria-label={t('nav.notifications')}
-              className="native-tap inline-flex size-10 items-center justify-center rounded-full bg-white/60 text-[#0e2233] ring-1 ring-[#0e2233]/10 transition hover:bg-white"
+              className="native-tap inline-flex size-10 items-center justify-center rounded-full bg-white/60 text-[#17112b] ring-1 ring-[#17112b]/10 transition hover:bg-white"
             >
               <Bell className="size-[18px]" aria-hidden />
             </Link>
@@ -231,15 +231,15 @@ export default async function DashboardPage({
           <div className="mt-4 flex items-start gap-3 sm:items-center sm:gap-4">
             <span
               aria-hidden
-              className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-[#0e2233] text-base font-bold text-[#a8f5c0] shadow-[0_14px_28px_-16px_rgba(14,34,51,0.7)] ring-2 ring-white/60 sm:flex"
+              className="hidden size-14 shrink-0 items-center justify-center rounded-full bg-[#17112b] text-base font-bold text-[#c4b5fd] shadow-[0_14px_28px_-16px_rgba(23,17,43,0.7)] ring-2 ring-white/60 sm:flex"
             >
               {myInitials}
             </span>
             <div className="min-w-0">
-              <h1 className="text-balance text-[1.8rem] leading-[1.05] font-bold tracking-[-0.04em] text-[#0e2233] sm:text-[2.5rem]">
+              <h1 className="text-balance text-[1.8rem] leading-[1.05] font-bold tracking-[-0.04em] text-[#17112b] sm:text-[2.5rem]">
                 {t('dashboard.greeting', { name: firstName })}
               </h1>
-              <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-[#0e2233]/75 sm:text-sm">
+              <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-[#17112b]/75 sm:text-sm">
                 {subtitle}
               </p>
             </div>
@@ -268,16 +268,16 @@ export default async function DashboardPage({
       {!isAdmin && (
         <div className="mb-4">
           {data.todayShift && !data.todayShift.checkOutTime ? (
-            <div className="tile-deep relative overflow-hidden rounded-[24px] p-4 shadow-[0_22px_48px_-28px_rgba(12,39,49,0.65)] sm:p-5">
+            <div className="tile-deep relative overflow-hidden rounded-[24px] p-4 shadow-[0_22px_48px_-28px_rgba(30,16,70,0.65)] sm:p-5">
               <div className="relative flex flex-wrap items-center gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#a8f5c0]/15 ring-1 ring-[#a8f5c0]/25">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#c4b5fd]/15 ring-1 ring-[#c4b5fd]/25">
                   <span className="relative flex size-3">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#a8f5c0] opacity-60" />
-                    <span className="relative inline-flex size-3 rounded-full bg-[#a8f5c0]" />
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#c4b5fd] opacity-60" />
+                    <span className="relative inline-flex size-3 rounded-full bg-[#c4b5fd]" />
                   </span>
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.16em] text-[#a8f5c0]/80 uppercase">
+                  <p className="text-[10px] font-semibold tracking-[0.16em] text-[#c4b5fd]/80 uppercase">
                     {t('dashboard.todayShift')}
                   </p>
                   <p className="mt-0.5 text-[17px] leading-tight font-bold">{t('dashboard.onShift')}</p>
@@ -290,7 +290,7 @@ export default async function DashboardPage({
                 </div>
                 <Link
                   href="/attendance"
-                  className="native-tap inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#a8f5c0] px-5 text-sm font-semibold text-[#0e2233] transition hover:bg-[#bdf8d0] active:scale-[0.97] sm:w-auto"
+                  className="native-tap inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#c4b5fd] px-5 text-sm font-semibold text-[#17112b] transition hover:bg-[#bdf8d0] active:scale-[0.97] sm:w-auto"
                 >
                   <Clock className="size-4" aria-hidden />
                   {t('dashboard.manageShift')}

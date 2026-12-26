@@ -37,7 +37,7 @@ export default async function LandingPage() {
     <div className="relative min-h-dvh overflow-hidden">
       <div className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[560px] opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden />
       <div
-        className="pointer-events-none absolute -top-40 left-1/2 h-[480px] w-[820px] -translate-x-1/2 rounded-full bg-[#a8f5c0]/45 blur-3xl"
+        className="pointer-events-none absolute -top-40 left-1/2 h-[480px] w-[820px] -translate-x-1/2 rounded-full bg-[#c4b5fd]/45 blur-3xl"
         aria-hidden
       />
 
@@ -56,7 +56,7 @@ export default async function LandingPage() {
 
       <main className="relative mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <section className="pt-14 pb-16 text-center sm:pt-20">
-          <p className="inline-flex items-center gap-2 rounded-full bg-[#a8f5c0]/45 px-3.5 py-1.5 text-xs font-semibold text-[#0e2233] ring-1 ring-[#0e2233]/10">
+          <p className="inline-flex items-center gap-2 rounded-full bg-[#c4b5fd]/45 px-3.5 py-1.5 text-xs font-semibold text-[#17112b] ring-1 ring-[#17112b]/10">
             <Store className="size-3.5" aria-hidden />
             {t('landing.badge')}
           </p>
@@ -101,7 +101,7 @@ export default async function LandingPage() {
             {roles.map((role, index) => (
               <div key={role.name} className="rounded-[24px] border border-border/80 bg-surface p-6 shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04),0_22px_48px_-34px_rgb(var(--shadow-color)/0.35)]">
                 <div className="flex items-center justify-between">
-                  <div className="flex size-11 items-center justify-center rounded-full bg-[#a8f5c0]/45 text-[#0e2233]">
+                  <div className="flex size-11 items-center justify-center rounded-full bg-[#c4b5fd]/45 text-[#17112b]">
                     <role.icon className="size-5" aria-hidden />
                   </div>
                   <span className="text-xs font-bold text-muted tabular-nums">0{index + 1}</span>
@@ -113,10 +113,10 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="tile-deep mt-20 overflow-hidden rounded-[28px] shadow-[0_28px_60px_-30px_rgba(12,39,49,0.7)]">
+        <section className="tile-deep mt-20 overflow-hidden rounded-[28px] shadow-[0_28px_60px_-30px_rgba(30,16,70,0.7)]">
           <div className="grid gap-8 p-8 sm:p-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
             <div>
-              <div className="inline-flex size-11 items-center justify-center rounded-full bg-[#a8f5c0]/15 text-[#a8f5c0] ring-1 ring-[#a8f5c0]/25">
+              <div className="inline-flex size-11 items-center justify-center rounded-full bg-[#c4b5fd]/15 text-[#c4b5fd] ring-1 ring-[#c4b5fd]/25">
                 <ShieldCheck className="size-5" aria-hidden />
               </div>
               <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white">{t('landing.securityTitle')}</h2>
@@ -128,7 +128,7 @@ export default async function LandingPage() {
                   t('landing.feature3Title'),
                 ].map((item) => (
                   <li key={item} className="flex items-center gap-2.5">
-                    <CheckCircle2 className="size-4 shrink-0 text-[#a8f5c0]" aria-hidden />
+                    <CheckCircle2 className="size-4 shrink-0 text-[#c4b5fd]" aria-hidden />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -136,7 +136,7 @@ export default async function LandingPage() {
             </div>
             <div className="rounded-[22px] border border-white/10 bg-white/[0.06] p-5">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-full bg-[#a8f5c0] text-[#0e2233]">
+                <div className="flex size-10 items-center justify-center rounded-full bg-[#c4b5fd] text-[#17112b]">
                   <Camera className="size-5" aria-hidden />
                 </div>
                 <div>
@@ -149,7 +149,7 @@ export default async function LandingPage() {
                   <div key={index} className="rounded-[16px] border border-white/10 bg-white/[0.06] px-3 py-2.5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="h-2.5 rounded-full bg-white/20" style={{ width: `${width}%` }} />
-                      <div className="h-4 w-14 rounded-full bg-[#a8f5c0]/80" />
+                      <div className="h-4 w-14 rounded-full bg-[#c4b5fd]/80" />
                     </div>
                     <div className="mt-2 h-2 w-1/3 rounded-full bg-white/15" />
                   </div>
