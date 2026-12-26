@@ -102,6 +102,17 @@
 - Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.0
 - **v1.0.2 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.2/androdex-1.0.2.apk (signed, `versionName 1.0.2`). Adds Android hardware back navigation inside the WebView; at the root screen Back moves the app to the background instead of closing it. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.2
 - **v1.0.3 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.0.3/androdex-1.0.3.apk (signed, `versionName 1.0.3`). Adds in-app updates: the app checks `releases/latest/download/latest.json` on resume and offers a one-tap download + system install. Each release also publishes stable `androdex-latest.apk` and `latest.json` assets. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.0.3
+- **v1.1.0 APK:** https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/download/v1.1.0/androdex-1.1.0.apk (signed, `versionName 1.1.0`). Ships the task-first mobile UX for employees and managers (role-based 4/5-tab navigation, role-specific dashboards, mobile task cards and detail layout, optional attendance selfie with location states, mobile employee cards). Web changes load without rebuilding the APK; v1.1.0 is offered as an in-app update to v1.0.3 installs. Release page: https://github.com/SpecialStudy/snazzy-gelato-058f55/releases/tag/v1.1.0
+
+## Task-first mobile UX (v1.1.0, 2026-12-26)
+
+- Employee 4-tab navigation (Home, My Tasks, Attendance, Profile) and manager 5-tab navigation (Home, Tasks, Attendance, Employees, More) with scrollable More sheet, safe areas and scroll lock.
+- Role-specific dashboards with period filters: employee today's tasks/overdue/upcoming/progress/notifications/attendance; manager today's stats, pending approvals, overdue, working now, exceptions and quick task creation.
+- Task list: mobile cards, collapsible secondary filters with active count/clear, assignee filter, honest "mark overdue tasks" refresh label.
+- Task detail: mobile metadata panel, manager task attachments, submission history and reviewer feedback.
+- Attendance: selfie optional, browser file picker separated from live camera, location states and geofence distance note; mobile history cards.
+- Employees: mobile cards with profile/tasks/edit actions; desktop table preserved.
+- Localization updated in uz/ru/en; no database migrations or production DB changes. Plan and screenshots: `docs/mobile-task-first-ux-plan.md`, `docs/mobile-task-first-ux-screenshots.md`.
 
 ## Mobile feedback fixes (2026-12-21)
 
