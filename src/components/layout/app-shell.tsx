@@ -12,84 +12,36 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import {
-  BadgeCheck,
   Bell,
   ChevronDown,
-  Clock,
-  FileBarChart,
+  ChevronRight,
   Globe,
-  LayoutDashboard,
-  LayoutGrid,
-  ListChecks,
   LogOut,
   Monitor,
   Moon,
-  ScrollText,
   Settings,
-  Store,
   Sun,
-  Target,
-  TrendingUp,
   UserCircle,
-  Users,
-  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { BrandMark } from '@/components/brand';
+import { BrandLogo } from '@/components/brand';
 import { SignOutButton } from '@/components/auth/sign-out-button';
 import { updateLocaleAction, updateThemeAction } from '@/actions/preferences';
 import { createClient } from '@/lib/supabase/client';
 import type { Dictionary } from '@/i18n';
 import type { Locale, UserRole } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-interface NavItem {
-  href: string;
-  labelKey: keyof Dictionary['nav'];
-  icon: LucideIcon;
-  roles: UserRole[];
-  section: 'main' | 'manage' | 'insights' | 'system';
-}
-
-const ALL: UserRole[] = ['super_admin', 'store_admin', 'employee'];
-const ADMINS: UserRole[] = ['super_admin', 'store_admin'];
-
-// Order here defines the desktop sidebar and the manager "More" sheet.
-// Employees only see: Workspace (Home, My Tasks, Attendance) and
-// System (Notifications, Profile, Settings); personal modules (Plans,
-// Performance, Bonuses) live under Insights and are linked from Profile.
-const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, roles: ALL, section: 'main' },
-  { href: '/tasks', labelKey: 'tasks', icon: ListChecks, roles: ALL, section: 'main' },
-  { href: '/attendance', labelKey: 'attendance', icon: Clock, roles: ALL, section: 'main' },
-  { href: '/employees', labelKey: 'employees', icon: Users, roles: ADMINS, section: 'main' },
-  { href: '/approvals', labelKey: 'approvals', icon: BadgeCheck, roles: ADMINS, section: 'manage' },
-  { href: '/stores', labelKey: 'stores', icon: Store, roles: ADMINS, section: 'manage' },
-  { href: '/reports', labelKey: 'reports', icon: FileBarChart, roles: ADMINS, section: 'manage' },
-  { href: '/plans', labelKey: 'plans', icon: Target, roles: ALL, section: 'insights' },
-  { href: '/performance', labelKey: 'performance', icon: TrendingUp, roles: ALL, section: 'insights' },
-  { href: '/bonuses', labelKey: 'bonuses', icon: Wallet, roles: ALL, section: 'insights' },
-  { href: '/audit', labelKey: 'audit', icon: ScrollText, roles: ['super_admin'], section: 'system' },
-  { href: '/notifications', labelKey: 'notifications', icon: Bell, roles: ALL, section: 'system' },
-  { href: '/profile', labelKey: 'profile', icon: UserCircle, roles: ALL, section: 'system' },
-  { href: '/settings', labelKey: 'settings', icon: Settings, roles: ALL, section: 'system' },
-];
-
-const NAV_SECTIONS: Array<NavItem['section']> = ['main', 'manage', 'insights', 'system'];
-
-const SECTION_LABEL: Record<NavItem['section'], keyof Dictionary['nav']> = {
-  main: 'sectionMain',
-  manage: 'sectionManage',
-  insights: 'sectionInsights',
-  system: 'sectionSystem',
-};
-
-/** Role-aware label: employees see "My Tasks" instead of the admin task list. */
-function navLabel(item: NavItem, dict: Dictionary, role: UserRole): string {
-  if (item.href === '/tasks' && role === 'employee') return dict.nav.myTasks;
-  return dict.nav[item.labelKey];
-}
+import {
+  findNavItem,
+  getRoleMoreSections,
+  getRoleSidebarSections,
+  getRoleTabs,
+  matchesPath,
+  type RoleNavItem,
+  type RoleNavSection,
+  type RoleTab,
+} from '@/lib/navigation';
 
 export interface ShellUser {
   id: string;
@@ -99,11 +51,7 @@ export interface ShellUser {
 }
 
 function initials(name: string): string {
-  return name.trim().slice(0, 2).toUpperCase() || 'AD';
-}
-
-function matchesPath(pathname: string, href: string): boolean {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return name.trim().slice(0, 2).toUpperCase() || 'HU';
 }
 
 export function AppShell({
@@ -133,6 +81,15 @@ export function AppShell({
     setPreviousInitialUnread(initialUnread);
     setUnread(initialUnread);
   }
+
+  const tabs = getRoleTabs(user.role);
+  const sidebarSections = getRoleSidebarSections(user.role);
+  const moreSections = getRoleMoreSections(user.role);
+  const canOpenMore = tabs.some((tab) => tab.key === 'more');
+  const currentItem = findNavItem(pathname, user.role);
+  const pageTitle = currentItem ? dict.nav[currentItem.labelKey] : dict.brand.appName;
+  const isTabRoute = tabs.some((tab) => tab.href && matchesPath(pathname, tab.href));
+  const moreActive = canOpenMore && (mobileOpen || !isTabRoute);
 
   // Keep unread badge in sync with Realtime.
   const refreshUnread = useCallback(async () => {
@@ -195,105 +152,38 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileOpen]);
 
-  const visibleItems = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
-  const isAdmin = user.role !== 'employee';
-
-  const currentItem = visibleItems.find((item) => matchesPath(pathname, item.href));
-  const pageTitle =
-    currentItem?.labelKey === 'dashboard'
-      ? dict.nav.home
-      : currentItem
-        ? navLabel(currentItem, dict, user.role)
-        : dict.brand.appName;
-
-  const isTabRoute =
-    matchesPath(pathname, '/dashboard') ||
-    matchesPath(pathname, '/tasks') ||
-    matchesPath(pathname, '/attendance') ||
-    (isAdmin ? matchesPath(pathname, '/employees') : matchesPath(pathname, '/profile'));
-
   return (
     <div className="min-h-dvh bg-background">
-      {/* Desktop sidebar — deep teal command rail */}
+      {/* Desktop sidebar — near-black rail with violet accents */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[256px] flex-col overflow-hidden bg-[var(--sidebar-surface)] text-slate-100 lg:flex">
         <div
-          className="pointer-events-none absolute -top-24 -left-10 size-72 rounded-full bg-[#c4b5fd]/15 blur-3xl"
+          className="pointer-events-none absolute -top-24 -left-10 size-72 rounded-full bg-[#8b6cf7]/20 blur-3xl"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-[#a855f7]/15 blur-3xl"
+          className="pointer-events-none absolute right-[-30%] bottom-10 h-64 w-72 rounded-full bg-[#c084fc]/15 blur-3xl"
           aria-hidden
         />
-        <div className="relative flex h-[72px] shrink-0 items-center gap-2.5 px-5">
-          <Link href="/dashboard" className="inline-flex items-center gap-2.5">
-            <BrandMark className="size-10 rounded-[14px]" />
-            <span className="flex flex-col leading-tight">
-              <span className="text-[17px] font-bold tracking-tight text-white">{dict.brand.appName}</span>
-              <span className="text-[10px] font-semibold tracking-[0.12em] text-[#c4b5fd]/75 uppercase">
-                {dict.roles[user.role]}
-              </span>
+        <div className="relative flex h-[76px] shrink-0 items-center px-5">
+          <Link href="/dashboard" className="inline-flex flex-col items-start gap-1">
+            <BrandLogo tone="light" />
+            <span className="text-[10px] font-semibold tracking-[0.12em] text-[#c4b5fd]/80 uppercase">
+              {dict.roles[user.role]}
             </span>
           </Link>
         </div>
 
         <nav className="scrollbar-thin relative flex-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
-          {NAV_SECTIONS.map((section) => {
-            const items = visibleItems.filter((item) => item.section === section);
-            if (items.length === 0) return null;
-            return (
-              <div key={section} className="mt-4 first:mt-1">
-                <p className="px-3.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-white/40 uppercase">
-                  {dict.nav[SECTION_LABEL[section]]}
-                </p>
-                <ul className="space-y-1">
-                  {items.map((item) => {
-                    const active = matchesPath(pathname, item.href);
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          aria-current={active ? 'page' : undefined}
-                          className={cn(
-                            'group relative flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors',
-                            active
-                              ? 'bg-[var(--mint)] text-[var(--mint-ink)] shadow-[0_12px_24px_-14px_rgba(168,245,192,0.65)]'
-                              : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
-                          )}
-                        >
-                          <item.icon
-                            className={cn(
-                              'size-[18px] shrink-0',
-                              active ? 'text-[var(--mint-ink)]' : 'text-white/55 group-hover:text-white',
-                            )}
-                            aria-hidden
-                          />
-                          <span className="flex-1 truncate">
-                            {navLabel(item, dict, user.role)}
-                          </span>
-                          {item.href === '/notifications' && unread > 0 && (
-                            <span
-                              className={cn(
-                                'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                                active
-                                  ? 'bg-[var(--mint-ink)] text-[var(--mint)]'
-                                  : 'bg-[var(--mint)] text-[var(--mint-ink)]',
-                              )}
-                            >
-                              {unread > 99 ? '99+' : unread}
-                            </span>
-                          )}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
+          {sidebarSections.map((section) => (
+            <SidebarSection key={section.labelKey} section={section} pathname={pathname} dict={dict} unread={unread} />
+          ))}
         </nav>
 
         <div className="relative p-3">
-          <div className="flex items-center gap-3 rounded-[22px] border border-white/10 bg-white/[0.06] px-3 py-2.5">
+          <Link
+            href="/profile"
+            className="flex items-center gap-3 rounded-[22px] border border-white/10 bg-white/[0.06] px-3 py-2.5 transition-colors hover:bg-white/[0.1]"
+          >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b]">
               {initials(user.fullName)}
             </span>
@@ -301,28 +191,27 @@ export function AppShell({
               <p className="truncate text-[13px] font-semibold text-white">{user.fullName}</p>
               <p className="truncate text-[11px] text-white/55">{user.email}</p>
             </div>
-          </div>
+            <ChevronRight className="size-4 shrink-0 text-white/40" aria-hidden />
+          </Link>
         </div>
       </aside>
 
       {/* Mobile app bar */}
       <header className="glass pt-safe sticky top-0 z-30 border-b border-border/60 lg:hidden">
         <div className="flex h-14 items-center justify-between gap-3 px-4">
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
-            <BrandMark className="size-9 rounded-[12px]" />
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-[15px] font-bold tracking-tight">{dict.brand.appName}</span>
-              <span className="truncate text-[10px] font-medium text-muted">{pageTitle}</span>
-            </span>
+          <Link href="/dashboard" className="flex min-w-0 flex-col gap-0.5">
+            <BrandLogo className="items-start" />
+            <span className="truncate text-[10px] leading-none font-medium text-muted">{pageTitle}</span>
           </Link>
           <div className="flex shrink-0 items-center gap-1.5">
             <NotificationBell unread={unread} label={dict.nav.notifications} />
-            {isAdmin ? (
+            {canOpenMore ? (
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label={dict.nav.more}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.6)] ring-1 ring-white/50"
+                aria-expanded={mobileOpen}
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.7)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </button>
@@ -331,7 +220,7 @@ export function AppShell({
                 href="/profile"
                 aria-label={dict.nav.profile}
                 aria-current={matchesPath(pathname, '/profile') ? 'page' : undefined}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.6)] ring-1 ring-white/50"
+                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.7)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </Link>
@@ -365,26 +254,87 @@ export function AppShell({
 
       {/* Mobile floating pill tab bar: 4 tabs for employees, 5 for managers */}
       <MobileTabBar
-        isAdmin={isAdmin}
+        tabs={tabs}
         pathname={pathname}
         dict={dict}
         unread={unread}
-        moreActive={isAdmin && (mobileOpen || !isTabRoute)}
+        moreActive={moreActive}
         onOpenMore={() => setMobileOpenPath((v) => (v === pathname ? null : pathname))}
       />
 
-      {/* Mobile "More" sheet (managers only) */}
-      {isAdmin && mobileOpen && (
+      {/* Mobile "Yana" sheet (store admin / super admin) */}
+      {canOpenMore && mobileOpen && (
         <MobileSheet
           user={user}
           locale={locale}
           dict={dict}
           unread={unread}
           pathname={pathname}
-          visibleItems={visibleItems}
+          sections={moreSections}
           onClose={() => setMobileOpen(false)}
         />
       )}
+    </div>
+  );
+}
+
+function SidebarSection({
+  section,
+  pathname,
+  dict,
+  unread,
+}: {
+  section: RoleNavSection;
+  pathname: string;
+  dict: Dictionary;
+  unread: number;
+}) {
+  if (section.items.length === 0) return null;
+  return (
+    <div className="mt-4 first:mt-1">
+      <p className="px-3.5 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-white/40 uppercase">
+        {dict.nav[section.labelKey]}
+      </p>
+      <ul className="space-y-1">
+        {section.items.map((item) => {
+          const active = matchesPath(pathname, item.href);
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'group relative flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors',
+                  active
+                    ? 'bg-[var(--mint)] text-[var(--mint-ink)] shadow-[0_12px_24px_-14px_rgba(139,108,247,0.75)]'
+                    : 'text-white/70 hover:bg-white/[0.07] hover:text-white',
+                )}
+              >
+                <item.icon
+                  className={cn(
+                    'size-[18px] shrink-0',
+                    active ? 'text-[var(--mint-ink)]' : 'text-white/55 group-hover:text-white',
+                  )}
+                  aria-hidden
+                />
+                <span className="flex-1 truncate">{dict.nav[item.labelKey]}</span>
+                {item.href === '/notifications' && unread > 0 && (
+                  <span
+                    className={cn(
+                      'inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold',
+                      active
+                        ? 'bg-[var(--mint-ink)] text-[var(--mint)]'
+                        : 'bg-[var(--mint)] text-[var(--mint-ink)]',
+                    )}
+                  >
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -393,92 +343,38 @@ export function AppShell({
 // Mobile bottom navigation
 // ---------------------------------------------------------------------------
 function MobileTabBar({
-  isAdmin,
+  tabs,
   pathname,
   dict,
   unread,
   moreActive,
   onOpenMore,
 }: {
-  isAdmin: boolean;
+  tabs: RoleTab[];
   pathname: string;
   dict: Dictionary;
   unread: number;
   moreActive: boolean;
   onOpenMore: () => void;
 }) {
-  const tabs: Array<{
-    key: string;
-    href?: string;
-    label: string;
-    icon: LucideIcon;
-    active: boolean;
-  }> = [
-    {
-      key: 'dashboard',
-      href: '/dashboard',
-      label: dict.nav.home,
-      icon: LayoutDashboard,
-      active: matchesPath(pathname, '/dashboard'),
-    },
-    {
-      key: 'tasks',
-      href: '/tasks',
-      label: isAdmin ? dict.nav.tasks : dict.nav.myTasksTab,
-      icon: ListChecks,
-      active: matchesPath(pathname, '/tasks'),
-    },
-    {
-      key: 'attendance',
-      href: '/attendance',
-      label: dict.nav.attendance,
-      icon: Clock,
-      active: matchesPath(pathname, '/attendance'),
-    },
-    ...(isAdmin
-      ? [
-          {
-            key: 'employees',
-            href: '/employees',
-            label: dict.nav.employees,
-            icon: Users,
-            active: matchesPath(pathname, '/employees'),
-          },
-          {
-            key: 'more',
-            label: dict.nav.more,
-            icon: LayoutGrid,
-            active: moreActive,
-          },
-        ]
-      : [
-          {
-            key: 'profile',
-            href: '/profile',
-            label: dict.nav.profile,
-            icon: UserCircle,
-            active: matchesPath(pathname, '/profile'),
-          },
-        ]),
-  ];
-
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] lg:hidden">
       <nav
         aria-label="Mobile navigation"
-        className="pointer-events-auto mx-auto grid max-w-md auto-cols-fr grid-flow-col gap-1 rounded-full border border-white/10 bg-[var(--nav-surface)]/95 p-1.5 shadow-[0_24px_52px_-16px_rgba(5,4,10,0.75)] backdrop-blur-xl"
+        className="pointer-events-auto mx-auto grid max-w-md auto-cols-fr grid-flow-col gap-1 rounded-full border border-white/10 bg-[var(--nav-surface)]/95 p-1.5 shadow-[0_24px_52px_-16px_rgba(5,4,10,0.8)] backdrop-blur-xl"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
+          const active = tab.href ? matchesPath(pathname, tab.href) : moreActive;
           const content = (
             <>
               <span className="relative">
-                <Icon className="size-[19px]" aria-hidden strokeWidth={tab.active ? 2.4 : 2} />
+                <Icon className="size-[19px]" aria-hidden strokeWidth={active ? 2.4 : 2} />
                 {tab.key === 'more' && unread > 0 && (
                   <span
                     className={cn(
                       'absolute -top-1 -right-1.5 size-2 rounded-full ring-2',
-                      tab.active
+                      active
                         ? 'bg-[var(--mint-ink)] ring-[var(--mint)]'
                         : 'bg-[#ff8299] ring-[var(--nav-surface)]',
                     )}
@@ -486,13 +382,15 @@ function MobileTabBar({
                   />
                 )}
               </span>
-              <span className="max-w-full truncate text-[10px] leading-none font-semibold">{tab.label}</span>
+              <span className="max-w-full truncate text-[10px] leading-none font-semibold">
+                {dict.nav[tab.labelKey]}
+              </span>
             </>
           );
           const baseClass = cn(
-            'native-tap flex min-w-0 flex-col items-center justify-center gap-1 rounded-full px-0.5 py-2 transition-colors',
-            tab.active
-              ? 'bg-[var(--mint)] text-[var(--mint-ink)] shadow-[0_10px_20px_-12px_rgba(168,245,192,0.7)]'
+            'native-tap flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-full px-0.5 transition-colors',
+            active
+              ? 'bg-[var(--mint)] text-[var(--mint-ink)] shadow-[0_10px_20px_-12px_rgba(139,108,247,0.85)]'
               : 'text-white/65 hover:bg-white/[0.06] hover:text-white',
           );
 
@@ -500,7 +398,7 @@ function MobileTabBar({
             <Link
               key={tab.key}
               href={tab.href}
-              aria-current={tab.active ? 'page' : undefined}
+              aria-current={active ? 'page' : undefined}
               className={baseClass}
             >
               {content}
@@ -523,7 +421,7 @@ function MobileTabBar({
 }
 
 // ---------------------------------------------------------------------------
-// Mobile "More" sheet
+// Mobile "Yana" sheet
 // ---------------------------------------------------------------------------
 const subscribeToMount = () => () => {};
 
@@ -533,7 +431,7 @@ function MobileSheet({
   dict,
   unread,
   pathname,
-  visibleItems,
+  sections,
   onClose,
 }: {
   user: ShellUser;
@@ -541,7 +439,7 @@ function MobileSheet({
   dict: Dictionary;
   unread: number;
   pathname: string;
-  visibleItems: NavItem[];
+  sections: RoleNavSection[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -566,7 +464,6 @@ function MobileSheet({
     void updateThemeAction({ theme: value });
   };
 
-  const sections = NAV_SECTIONS;
   const locales: Array<{ value: Locale; label: string }> = [
     { value: 'uz', label: 'UZ' },
     { value: 'ru', label: 'RU' },
@@ -581,7 +478,7 @@ function MobileSheet({
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
       <div
-        className="animate-fade absolute inset-0 bg-[#061a22]/65 backdrop-blur-[3px]"
+        className="animate-fade absolute inset-0 bg-[#05040a]/65 backdrop-blur-[3px]"
         onClick={onClose}
         aria-hidden
       />
@@ -589,78 +486,56 @@ function MobileSheet({
         role="dialog"
         aria-modal="true"
         aria-label={dict.nav.more}
-        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[32px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(5,4,10,0.6)]"
+        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[32px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(5,4,10,0.65)]"
       >
         <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" aria-hidden />
         <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-sm font-bold text-[#17112b] ring-1 ring-white/50">
-            {initials(user.fullName)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-bold tracking-tight">{user.fullName}</p>
-            <p className="truncate text-xs text-muted">{user.email}</p>
-            <span className="mt-1 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
-              {dict.roles[user.role]}
+          <Link
+            href="/profile"
+            onClick={onClose}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl"
+          >
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-sm font-bold text-[#17112b] ring-1 ring-white/50">
+              {initials(user.fullName)}
             </span>
-          </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-bold tracking-tight">{user.fullName}</p>
+              <p className="truncate text-xs text-muted">{user.email}</p>
+              <span className="mt-1 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-semibold text-primary">
+                {dict.roles[user.role]} · {dict.nav.profile}
+              </span>
+            </div>
+          </Link>
           <button
             type="button"
             onClick={onClose}
             aria-label={dict.common.close}
-            className="native-tap flex size-10 items-center justify-center rounded-full bg-surface-3 text-muted"
+            className="native-tap flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted"
           >
             <X className="size-5" aria-hidden />
           </button>
         </div>
 
         <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          {sections.map((section) => {
-            const items = visibleItems.filter((item) => item.section === section);
-            if (items.length === 0) return null;
-            return (
-              <div key={section} className="mb-4 last:mb-1">
-                <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
-                  {dict.nav[SECTION_LABEL[section]]}
-                </p>
-                <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                  {items.map((item) => {
-                    const active = matchesPath(pathname, item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={onClose}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'native-tap flex min-w-0 items-center gap-2.5 rounded-[20px] border p-3 text-[13px] font-semibold transition-colors',
-                          active
-                            ? 'border-primary/30 bg-primary-soft text-primary'
-                            : 'border-border bg-surface-2 text-foreground',
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'flex size-9 shrink-0 items-center justify-center rounded-full',
-                            active ? 'bg-primary text-primary-foreground' : 'bg-surface-3 text-muted',
-                          )}
-                        >
-                          <item.icon className="size-[18px]" aria-hidden />
-                        </span>
-                        <span className="min-w-0 flex-1 text-xs leading-[1.15] font-semibold sm:text-[13px]">
-                          {navLabel(item, dict, user.role)}
-                        </span>
-                        {item.href === '/notifications' && unread > 0 && (
-                          <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#ff8299] px-1.5 py-0.5 text-[10px] font-bold text-[#2b0a12]">
-                            {unread > 99 ? '99+' : unread}
-                          </span>
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
+          {sections.map((section) => (
+            <div key={section.labelKey} className="mb-4 last:mb-1">
+              <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
+                {dict.nav[section.labelKey]}
+              </p>
+              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                {section.items.map((item) => (
+                  <SheetLink
+                    key={`${item.href}:${item.labelKey}`}
+                    item={item}
+                    active={matchesPath(pathname, item.href)}
+                    dict={dict}
+                    unread={unread}
+                    onSelect={onClose}
+                  />
+                ))}
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
 
         <div className="shrink-0 space-y-2.5 border-t border-border bg-surface px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
@@ -728,6 +603,51 @@ function MobileSheet({
         </div>
       </section>
     </div>
+  );
+}
+
+function SheetLink({
+  item,
+  active,
+  dict,
+  unread,
+  onSelect,
+}: {
+  item: RoleNavItem;
+  active: boolean;
+  dict: Dictionary;
+  unread: number;
+  onSelect: () => void;
+}) {
+  return (
+    <Link
+      href={item.href}
+      onClick={onSelect}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'native-tap flex min-w-0 items-center gap-2.5 rounded-[20px] border p-3 text-[13px] font-semibold transition-colors',
+        active
+          ? 'border-primary/30 bg-primary-soft text-primary'
+          : 'border-border bg-surface-2 text-foreground',
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-full',
+          active ? 'bg-primary text-primary-foreground' : 'bg-surface-3 text-muted',
+        )}
+      >
+        <item.icon className="size-[18px]" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1 text-xs leading-[1.15] font-semibold sm:text-[13px]">
+        {dict.nav[item.labelKey]}
+      </span>
+      {item.href === '/notifications' && unread > 0 && (
+        <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-[#ff8299] px-1.5 py-0.5 text-[10px] font-bold text-[#2b0a12]">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -939,7 +859,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
             className="flex items-center gap-2.5 rounded-full px-3.5 py-2 text-sm transition hover:bg-surface-3"
           >
             <Settings className="size-4 text-muted" aria-hidden />
-            {dict.nav.settings}
+            {dict.nav.systemSettings}
           </Link>
           <div className="my-1 h-px bg-border" />
           <SignOutButton
