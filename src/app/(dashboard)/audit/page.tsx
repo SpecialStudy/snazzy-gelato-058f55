@@ -113,9 +113,9 @@ export default async function AuditPage({
   };
 
   const linkButtonClass =
-    'inline-flex h-8 items-center justify-center rounded-lg border border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition hover:bg-surface-2';
+    'inline-flex h-11 items-center justify-center rounded-full border border-border-strong bg-surface px-4 text-xs font-medium text-foreground transition hover:bg-surface-2';
   const disabledButtonClass =
-    'inline-flex h-8 items-center justify-center rounded-lg border border-border bg-surface px-3 text-xs font-medium text-muted opacity-50';
+    'inline-flex h-11 items-center justify-center rounded-full border border-border bg-surface px-4 text-xs font-medium text-muted opacity-50';
 
   return (
     <div>
@@ -139,7 +139,7 @@ export default async function AuditPage({
             type="search"
             defaultValue={q}
             placeholder={t('audit.searchPlaceholder')}
-            className="h-9"
+            className="h-11"
           />
         </div>
         <div>
@@ -153,7 +153,7 @@ export default async function AuditPage({
             id="audit-action"
             name="action"
             defaultValue={actionFilter}
-            className="h-9 w-auto min-w-44"
+            className="h-11 w-auto min-w-44"
           >
             <option value="">{t('audit.allActions')}</option>
             {actionOptions.map((action) => (
@@ -163,14 +163,14 @@ export default async function AuditPage({
             ))}
           </Select>
         </div>
-        <Button type="submit" size="sm" variant="secondary" className="h-9">
+        <Button type="submit" size="sm" variant="secondary">
           <Search className="size-3.5" aria-hidden />
           {t('common.apply')}
         </Button>
         {(q || actionFilter || page > 1) && (
           <Link
             href="/audit"
-            className="inline-flex h-9 items-center rounded-lg px-2 text-xs font-medium text-muted transition hover:text-foreground"
+            className="inline-flex h-11 items-center rounded-lg px-2 text-xs font-medium text-muted transition hover:text-foreground"
           >
             {t('common.reset')}
           </Link>
@@ -188,7 +188,52 @@ export default async function AuditPage({
         />
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          {/* Mobile: stacked audit entries (no horizontal table scroll) */}
+          <ul className="divide-y divide-border md:hidden">
+            {logs.map((log) => (
+              <li key={log.id} className="space-y-2.5 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="primary">{humanizeAction(log.action)}</Badge>
+                  <span className="text-[11px] whitespace-nowrap text-muted">
+                    {formatDateTime(log.created_at, locale)}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                  <div>
+                    <dt className="text-muted">{t('audit.actor')}</dt>
+                    <dd className="mt-0.5 font-medium break-words">
+                      {log.actor_id ? (profileName.get(log.actor_id) ?? '—') : t('audit.system')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted">{t('audit.store')}</dt>
+                    <dd className="mt-0.5 break-words">
+                      {log.store_id ? (storeName.get(log.store_id) ?? '—') : '—'}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-muted">{t('audit.entity')}</dt>
+                    <dd className="mt-0.5 font-medium break-words">
+                      {log.entity_type}
+                      {log.entity_id && (
+                        <span className="mt-0.5 block font-mono text-[10px] text-muted">
+                          {log.entity_id.slice(0, 8)}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                <div
+                  className="rounded-xl border border-border bg-surface-2 px-3 py-2.5 font-mono text-[11px] leading-relaxed break-words text-muted"
+                  aria-label={t('audit.metadata')}
+                >
+                  {metadataText(log.metadata)}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface-2 text-left text-xs text-muted">

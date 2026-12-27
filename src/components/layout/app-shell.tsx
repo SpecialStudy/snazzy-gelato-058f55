@@ -211,7 +211,7 @@ export function AppShell({
                 onClick={() => setMobileOpen(true)}
                 aria-label={dict.nav.more}
                 aria-expanded={mobileOpen}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.7)] ring-1 ring-white/50"
+                className="native-tap flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.7)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </button>
@@ -220,7 +220,7 @@ export function AppShell({
                 href="/profile"
                 aria-label={dict.nav.profile}
                 aria-current={matchesPath(pathname, '/profile') ? 'page' : undefined}
-                className="native-tap flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.7)] ring-1 ring-white/50"
+                className="native-tap flex size-11 items-center justify-center rounded-full bg-gradient-to-br from-[#ede4ff] via-[#c4b5fd] to-[#8b6cf7] text-[11px] font-bold text-[#17112b] shadow-[0_8px_18px_-10px_rgba(91,61,245,0.7)] ring-1 ring-white/50"
               >
                 {initials(user.fullName)}
               </Link>
@@ -510,7 +510,7 @@ function MobileSheet({
             type="button"
             onClick={onClose}
             aria-label={dict.common.close}
-            className="native-tap flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted"
+            className="native-tap flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted"
           >
             <X className="size-5" aria-hidden />
           </button>
@@ -551,7 +551,7 @@ function MobileSheet({
                   onClick={() => void chooseLocale(option.value)}
                   disabled={localePending}
                   className={cn(
-                    'native-tap h-8 rounded-full text-xs font-semibold transition-colors',
+                    'native-tap h-11 rounded-full text-xs font-semibold transition-colors',
                     option.value === locale
                       ? 'bg-surface text-foreground shadow-sm'
                       : 'text-muted',
@@ -581,7 +581,7 @@ function MobileSheet({
                     onClick={() => chooseTheme(option.value)}
                     aria-pressed={activeTheme}
                     className={cn(
-                      'native-tap inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1 text-[11px] font-semibold transition-colors',
+                      'native-tap inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-1 text-[11px] font-semibold transition-colors',
                       activeTheme ? 'bg-surface text-foreground shadow-sm' : 'text-muted',
                     )}
                   >
@@ -659,7 +659,7 @@ function NotificationBell({ unread, label }: { unread: number; label: string }) 
     <Link
       href="/notifications"
       aria-label={label}
-      className="native-tap relative inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-3 hover:text-foreground"
+      className="native-tap relative inline-flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-3 hover:text-foreground"
     >
       <Bell className="size-[19px]" aria-hidden />
       {unread > 0 && (
@@ -709,7 +709,7 @@ function LanguageMenu({ locale, dict }: { locale: Locale; dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-muted transition hover:bg-surface-3 hover:text-foreground"
+        className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-muted transition hover:bg-surface-3 hover:text-foreground"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.common.language}
@@ -773,7 +773,7 @@ function ThemeMenu({ dict }: { dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-surface-3 hover:text-foreground"
+        className="inline-flex size-11 items-center justify-center rounded-full text-muted transition hover:bg-surface-3 hover:text-foreground"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={dict.common.theme}
@@ -820,7 +820,7 @@ function UserMenu({ user, dict }: { user: ShellUser; dict: Dictionary }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-10 items-center gap-2 rounded-full px-1.5 pr-2.5 transition hover:bg-surface-3"
+        className="inline-flex h-11 items-center gap-2 rounded-full px-1.5 pr-2.5 transition hover:bg-surface-3"
         aria-haspopup="menu"
         aria-expanded={open}
       >

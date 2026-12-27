@@ -38,7 +38,7 @@ export default async function EditTaskPage({
       <div className="mb-6">
         <Link
           href={`/tasks/${task.id}`}
-          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+          className="mb-1 inline-flex h-11 items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
           {t('tasks.backToList')}

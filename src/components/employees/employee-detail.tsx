@@ -1,8 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   CalendarClock,
@@ -15,13 +13,11 @@ import {
   Power,
   TrendingUp,
 } from 'lucide-react';
-import { resolveActionError, useI18n } from '@/components/i18n-provider';
-import { useToast } from '@/components/ui/toast';
-import { ActionButton } from '@/components/ui/action-button';
+import { useI18n } from '@/components/i18n-provider';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge, PRIORITY_TONE, TASK_STATUS_TONE } from '@/components/ui/badge';
 import {
   Avatar,
-  Button,
   Card,
   CardContent,
   CardDescription,
@@ -30,6 +26,7 @@ import {
 } from '@/components/ui/primitives';
 import { sendPasswordResetAction, setUserActiveAction } from '@/actions/employees';
 import { formatDate, formatDateTime, formatDuration, formatPercent, formatTime } from '@/lib/format';
+import { displayStatusAsTaskStatus, displayTaskStatus } from '@/lib/task-status';
 import type { AttendanceDaily, PerformanceRecord, Task, UserRole } from '@/lib/types';
 
 export interface EmployeeDetailData {
@@ -73,27 +70,12 @@ export interface EmployeeDetailData {
 
 export function EmployeeDetailView({ employee }: { employee: EmployeeDetailData }) {
   const { t, locale } = useI18n();
-  const toast = useToast();
-  const router = useRouter();
-  const [resetting, startReset] = useTransition();
-
-  const sendReset = () => {
-    startReset(async () => {
-      const result = await sendPasswordResetAction({ userId: employee.id });
-      if (!result.ok) {
-        toast.push(resolveActionError(t, result), 'error');
-        return;
-      }
-      toast.push(t('employees.passwordResetSent'), 'success');
-      router.refresh();
-    });
-  };
 
   return (
     <div>
       <Link
         href="/employees"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
+        className="mb-2 inline-flex h-11 items-center gap-1.5 text-xs font-medium text-muted transition hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         {t('employees.backToList')}
@@ -116,29 +98,39 @@ export function EmployeeDetailView({ employee }: { employee: EmployeeDetailData 
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={sendReset} loading={resetting}>
-            <KeyRound className="size-3.5" aria-hidden />
-            {t('employees.sendPasswordReset')}
-          </Button>
-          <ActionButton
-            size="sm"
-            variant={employee.isActive ? 'outline' : 'success'}
-            action={() =>
-              setUserActiveAction({ userId: employee.id, isActive: !employee.isActive })
-            }
-            confirmTitle={employee.isActive ? t('employees.deactivate') : t('employees.activate')}
-            confirmMessage={
-              employee.isActive ? t('employees.deactivateConfirm') : t('employees.activateConfirm')
-            }
-            confirmLabel={employee.isActive ? t('employees.deactivate') : t('employees.activate')}
-            confirmVariant={employee.isActive ? 'danger' : 'success'}
-            successMessage={employee.isActive ? t('employees.deactivated') : t('employees.activated')}
-          >
-            <Power className="size-3.5" aria-hidden />
-            {employee.isActive ? t('employees.deactivate') : t('employees.activate')}
-          </ActionButton>
-        </div>
+        <ActionMenu
+          label={t('common.moreActions')}
+          items={[
+            {
+              key: 'reset-password',
+              label: t('employees.sendPasswordReset'),
+              icon: KeyRound,
+              action: () => sendPasswordResetAction({ userId: employee.id }),
+              successMessage: t('employees.passwordResetSent'),
+            },
+            {
+              key: 'status',
+              label: employee.isActive ? t('employees.deactivate') : t('employees.activate'),
+              icon: Power,
+              tone: employee.isActive ? 'danger' : 'success',
+              action: () =>
+                setUserActiveAction({ userId: employee.id, isActive: !employee.isActive }),
+              confirmTitle: employee.isActive
+                ? t('employees.deactivate')
+                : t('employees.activate'),
+              confirmMessage: employee.isActive
+                ? t('employees.deactivateConfirm')
+                : t('employees.activateConfirm'),
+              confirmLabel: employee.isActive
+                ? t('employees.deactivate')
+                : t('employees.activate'),
+              confirmVariant: employee.isActive ? 'danger' : 'success',
+              successMessage: employee.isActive
+                ? t('employees.deactivated')
+                : t('employees.activated'),
+            },
+          ]}
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
@@ -154,45 +146,76 @@ export function EmployeeDetailView({ employee }: { employee: EmployeeDetailData 
               {employee.tasks.length === 0 ? (
                 <p className="py-4 text-sm text-muted">{t('employees.noTasks')}</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-muted">
-                      <tr>
-                        <th className="pb-2 pr-3 font-medium">{t('tasks.taskTitle')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('common.status')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('tasks.priority')}</th>
-                        <th className="pb-2 font-medium">{t('tasks.deadline')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {employee.tasks.map((task) => (
-                        <tr key={task.id}>
-                          <td className="py-2.5 pr-3">
-                            <Link
-                              href={`/tasks/${task.id}`}
-                              className="font-medium hover:text-primary"
-                            >
-                              {task.title}
-                            </Link>
-                          </td>
-                          <td className="py-2.5 pr-3">
-                            <Badge tone={TASK_STATUS_TONE[task.status]}>
-                              {t(`statuses.${task.status}`)}
+                <>
+                  <ul className="divide-y divide-border md:hidden">
+                    {employee.tasks.map((task) => {
+                      const status = displayTaskStatus(task);
+                      return (
+                        <li key={task.id} className="py-3 first:pt-0 last:pb-0">
+                          <Link
+                            href={`/tasks/${task.id}`}
+                            className="font-medium break-words hover:text-primary"
+                          >
+                            {task.title}
+                          </Link>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            <Badge tone={TASK_STATUS_TONE[displayStatusAsTaskStatus(status)]}>
+                              {t(`statuses.${status}`)}
                             </Badge>
-                          </td>
-                          <td className="py-2.5 pr-3">
                             <Badge tone={PRIORITY_TONE[task.priority]}>
                               {t(`priorities.${task.priority}`)}
                             </Badge>
-                          </td>
-                          <td className="py-2.5 text-xs text-muted whitespace-nowrap">
-                            {formatDateTime(task.deadline, locale)}
-                          </td>
+                          </div>
+                          <p className="mt-1.5 text-[11px] text-muted">
+                            {t('tasks.deadline')}: {formatDateTime(task.deadline, locale)}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full text-sm">
+                      <thead className="text-left text-xs text-muted">
+                        <tr>
+                          <th className="pb-2 pr-3 font-medium">{t('tasks.taskTitle')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('common.status')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('tasks.priority')}</th>
+                          <th className="pb-2 font-medium">{t('tasks.deadline')}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {employee.tasks.map((task) => {
+                          const status = displayTaskStatus(task);
+                          return (
+                            <tr key={task.id}>
+                              <td className="py-2.5 pr-3">
+                                <Link
+                                  href={`/tasks/${task.id}`}
+                                  className="font-medium hover:text-primary"
+                                >
+                                  {task.title}
+                                </Link>
+                              </td>
+                              <td className="py-2.5 pr-3">
+                                <Badge tone={TASK_STATUS_TONE[displayStatusAsTaskStatus(status)]}>
+                                  {t(`statuses.${status}`)}
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 pr-3">
+                                <Badge tone={PRIORITY_TONE[task.priority]}>
+                                  {t(`priorities.${task.priority}`)}
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 text-xs text-muted whitespace-nowrap">
+                                {formatDateTime(task.deadline, locale)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -208,50 +231,93 @@ export function EmployeeDetailView({ employee }: { employee: EmployeeDetailData 
               {employee.attendance.length === 0 ? (
                 <p className="py-4 text-sm text-muted">{t('employees.noAttendance')}</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-muted">
-                      <tr>
-                        <th className="pb-2 pr-3 font-medium">{t('attendance.date')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('common.store')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('attendance.checkIn')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('attendance.checkOut')}</th>
-                        <th className="pb-2 font-medium">{t('attendance.worked')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {employee.attendance.map((row) => (
-                        <tr key={row.id}>
-                          <td className="py-2.5 pr-3 whitespace-nowrap">
+                <>
+                  <ul className="divide-y divide-border md:hidden">
+                    {employee.attendance.map((row) => (
+                      <li key={row.id} className="py-3 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold">
                             {formatDate(`${row.work_date}T12:00:00Z`, locale, row.timezone)}
-                          </td>
-                          <td className="py-2.5 pr-3 text-xs text-muted">{row.store_name}</td>
-                          <td className="py-2.5 pr-3 whitespace-nowrap">
-                            {formatTime(row.check_in_time, locale, row.timezone)}
+                          </p>
+                          <span className="text-xs text-muted">{row.store_name}</span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                          <span>
+                            {t('attendance.checkIn')}:{' '}
+                            <strong className="font-medium text-foreground">
+                              {formatTime(row.check_in_time, locale, row.timezone)}
+                            </strong>
+                          </span>
+                          <span>
+                            {t('attendance.checkOut')}:{' '}
+                            <strong className="font-medium text-foreground">
+                              {row.check_out_time
+                                ? formatTime(row.check_out_time, locale, row.timezone)
+                                : t('attendance.notCheckedOut')}
+                            </strong>
+                          </span>
+                          <span>
+                            {t('attendance.worked')}: {formatDuration(row.worked_minutes)}
+                          </span>
+                        </div>
+                        {(row.is_late || row.is_early_leave) && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
                             {row.is_late && (
-                              <Badge tone="warning" className="ml-1.5">
-                                {t('attendance.late')}
-                              </Badge>
+                              <Badge tone="warning">{t('attendance.late')}</Badge>
                             )}
-                          </td>
-                          <td className="py-2.5 pr-3 whitespace-nowrap">
-                            {row.check_out_time
-                              ? formatTime(row.check_out_time, locale, row.timezone)
-                              : t('attendance.notCheckedOut')}
                             {row.is_early_leave && (
-                              <Badge tone="warning" className="ml-1.5">
-                                {t('attendance.earlyLeave')}
-                              </Badge>
+                              <Badge tone="warning">{t('attendance.earlyLeave')}</Badge>
                             )}
-                          </td>
-                          <td className="py-2.5 text-xs text-muted whitespace-nowrap">
-                            {formatDuration(row.worked_minutes)}
-                          </td>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full text-sm">
+                      <thead className="text-left text-xs text-muted">
+                        <tr>
+                          <th className="pb-2 pr-3 font-medium">{t('attendance.date')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('common.store')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('attendance.checkIn')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('attendance.checkOut')}</th>
+                          <th className="pb-2 font-medium">{t('attendance.worked')}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {employee.attendance.map((row) => (
+                          <tr key={row.id}>
+                            <td className="py-2.5 pr-3 whitespace-nowrap">
+                              {formatDate(`${row.work_date}T12:00:00Z`, locale, row.timezone)}
+                            </td>
+                            <td className="py-2.5 pr-3 text-xs text-muted">{row.store_name}</td>
+                            <td className="py-2.5 pr-3 whitespace-nowrap">
+                              {formatTime(row.check_in_time, locale, row.timezone)}
+                              {row.is_late && (
+                                <Badge tone="warning" className="ml-1.5">
+                                  {t('attendance.late')}
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="py-2.5 pr-3 whitespace-nowrap">
+                              {row.check_out_time
+                                ? formatTime(row.check_out_time, locale, row.timezone)
+                                : t('attendance.notCheckedOut')}
+                              {row.is_early_leave && (
+                                <Badge tone="warning" className="ml-1.5">
+                                  {t('attendance.earlyLeave')}
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="py-2.5 text-xs text-muted whitespace-nowrap">
+                              {formatDuration(row.worked_minutes)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -267,36 +333,86 @@ export function EmployeeDetailView({ employee }: { employee: EmployeeDetailData 
               {employee.performance.length === 0 ? (
                 <p className="py-4 text-sm text-muted">{t('employees.noPerformance')}</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-muted">
-                      <tr>
-                        <th className="pb-2 pr-3 font-medium">{t('performance.period')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('performance.score')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('performance.completedTasks')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('performance.overdueTasks')}</th>
-                        <th className="pb-2 pr-3 font-medium">{t('performance.attendanceDays')}</th>
-                        <th className="pb-2 font-medium">{t('performance.lateDays')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {employee.performance.map((record) => (
-                        <tr key={record.id}>
-                          <td className="py-2.5 pr-3 text-xs whitespace-nowrap">
+                <>
+                  <ul className="divide-y divide-border md:hidden">
+                    {employee.performance.map((record) => (
+                      <li key={record.id} className="py-3 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold">
                             {record.period_start} – {record.period_end}
-                          </td>
-                          <td className="py-2.5 pr-3 font-semibold tabular-nums">
+                          </p>
+                          <Badge tone="primary">
                             {formatPercent(Number(record.performance_score), locale, 1)}
-                          </td>
-                          <td className="py-2.5 pr-3 tabular-nums">{record.completed_tasks}</td>
-                          <td className="py-2.5 pr-3 tabular-nums">{record.overdue_tasks}</td>
-                          <td className="py-2.5 pr-3 tabular-nums">{record.attendance_days}</td>
-                          <td className="py-2.5 tabular-nums">{record.late_days}</td>
+                          </Badge>
+                        </div>
+                        <dl className="mt-2 grid grid-cols-4 gap-1.5 rounded-2xl border border-border bg-surface-2 px-2 py-2 text-center">
+                          <div>
+                            <dt className="text-[10px] leading-tight text-muted">
+                              {t('performance.completedTasks')}
+                            </dt>
+                            <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                              {record.completed_tasks}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] leading-tight text-muted">
+                              {t('performance.overdueTasks')}
+                            </dt>
+                            <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                              {record.overdue_tasks}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] leading-tight text-muted">
+                              {t('performance.attendanceDays')}
+                            </dt>
+                            <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                              {record.attendance_days}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] leading-tight text-muted">
+                              {t('performance.lateDays')}
+                            </dt>
+                            <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                              {record.late_days}
+                            </dd>
+                          </div>
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="hidden overflow-x-auto md:block">
+                    <table className="w-full text-sm">
+                      <thead className="text-left text-xs text-muted">
+                        <tr>
+                          <th className="pb-2 pr-3 font-medium">{t('performance.period')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('performance.score')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('performance.completedTasks')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('performance.overdueTasks')}</th>
+                          <th className="pb-2 pr-3 font-medium">{t('performance.attendanceDays')}</th>
+                          <th className="pb-2 font-medium">{t('performance.lateDays')}</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {employee.performance.map((record) => (
+                          <tr key={record.id}>
+                            <td className="py-2.5 pr-3 text-xs whitespace-nowrap">
+                              {record.period_start} – {record.period_end}
+                            </td>
+                            <td className="py-2.5 pr-3 font-semibold tabular-nums">
+                              {formatPercent(Number(record.performance_score), locale, 1)}
+                            </td>
+                            <td className="py-2.5 pr-3 tabular-nums">{record.completed_tasks}</td>
+                            <td className="py-2.5 pr-3 tabular-nums">{record.overdue_tasks}</td>
+                            <td className="py-2.5 pr-3 tabular-nums">{record.attendance_days}</td>
+                            <td className="py-2.5 tabular-nums">{record.late_days}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>

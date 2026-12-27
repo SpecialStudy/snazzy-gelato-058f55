@@ -7,7 +7,7 @@ import { CalendarRange, Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
-import { ActionButton } from '@/components/ui/action-button';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import {
   Button,
@@ -258,25 +258,29 @@ export function PlansView({
                       {formatDate(`${plan.endDate}T12:00:00Z`, locale)}
                     </span>
                     {canManage && (
-                      <div className="flex items-center gap-2">
-                        <Button size="sm" variant="outline" onClick={() => openEdit(plan)}>
-                          <Pencil className="size-3.5" aria-hidden />
-                          {t('common.edit')}
-                        </Button>
-                        <ActionButton
-                          size="sm"
-                          variant="ghost"
-                          action={() => deletePlanAction({ id: plan.id })}
-                          confirmTitle={t('common.delete')}
-                          confirmMessage={t('plans.deleteConfirm')}
-                          confirmLabel={t('common.delete')}
-                          confirmVariant="danger"
-                          successMessage={t('plans.deleted')}
-                          aria-label={t('common.delete')}
-                        >
-                          <Trash2 className="size-3.5 text-danger" aria-hidden />
-                        </ActionButton>
-                      </div>
+                      <ActionMenu
+                        label={t('common.moreActions')}
+                        items={[
+                          {
+                            key: 'edit',
+                            label: t('common.edit'),
+                            icon: Pencil,
+                            onSelect: () => openEdit(plan),
+                          },
+                          {
+                            key: 'delete',
+                            label: t('common.delete'),
+                            icon: Trash2,
+                            tone: 'danger',
+                            action: () => deletePlanAction({ id: plan.id }),
+                            confirmTitle: t('common.delete'),
+                            confirmMessage: t('plans.deleteConfirm'),
+                            confirmLabel: t('common.delete'),
+                            confirmVariant: 'danger',
+                            successMessage: t('plans.deleted'),
+                          },
+                        ]}
+                      />
                     )}
                   </div>
                 </CardContent>

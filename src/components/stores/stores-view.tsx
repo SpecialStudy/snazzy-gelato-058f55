@@ -18,7 +18,7 @@ import {
 import { useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
-import { ActionButton } from '@/components/ui/action-button';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import {
   Button,
@@ -203,43 +203,49 @@ export function StoresView({
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
                     <Link
                       href={`/employees?store=${store.id}`}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-3 px-3 text-xs font-medium transition hover:bg-border"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-surface-3 px-3.5 text-xs font-medium transition hover:bg-border"
                     >
                       <Users className="size-3.5" aria-hidden />
                       {t('stores.manageEmployees')}
                     </Link>
                     {canManage && (
-                      <>
-                        <Button size="sm" variant="outline" onClick={() => openEdit(store)}>
-                          <Pencil className="size-3.5" aria-hidden />
-                          {t('common.edit')}
-                        </Button>
-                        <ActionButton
-                          size="sm"
-                          variant={store.is_active ? 'outline' : 'success'}
-                          action={() =>
-                            setStoreStatusAction({ storeId: store.id, isActive: !store.is_active })
-                          }
-                          confirmTitle={
-                            store.is_active ? t('stores.deactivate') : t('common.active')
-                          }
-                          confirmMessage={
-                            store.is_active
-                              ? t('stores.deactivateConfirm')
-                              : t('stores.activateConfirm')
-                          }
-                          confirmLabel={
-                            store.is_active ? t('stores.deactivate') : t('common.confirm')
-                          }
-                          confirmVariant={store.is_active ? 'danger' : 'success'}
-                          successMessage={
-                            store.is_active ? t('stores.deactivate') : t('stores.updated')
-                          }
-                        >
-                          <Power className="size-3.5" aria-hidden />
-                          {store.is_active ? t('stores.deactivate') : t('common.active')}
-                        </ActionButton>
-                      </>
+                      <div className="ml-auto">
+                        <ActionMenu
+                          label={t('common.moreActions')}
+                          items={[
+                            {
+                              key: 'edit',
+                              label: t('common.edit'),
+                              icon: Pencil,
+                              onSelect: () => openEdit(store),
+                            },
+                            {
+                              key: 'status',
+                              label: store.is_active ? t('stores.deactivate') : t('common.active'),
+                              icon: Power,
+                              tone: store.is_active ? 'danger' : 'success',
+                              action: () =>
+                                setStoreStatusAction({
+                                  storeId: store.id,
+                                  isActive: !store.is_active,
+                                }),
+                              confirmTitle: store.is_active
+                                ? t('stores.deactivate')
+                                : t('common.active'),
+                              confirmMessage: store.is_active
+                                ? t('stores.deactivateConfirm')
+                                : t('stores.activateConfirm'),
+                              confirmLabel: store.is_active
+                                ? t('stores.deactivate')
+                                : t('common.confirm'),
+                              confirmVariant: store.is_active ? 'danger' : 'success',
+                              successMessage: store.is_active
+                                ? t('stores.deactivate')
+                                : t('stores.updated'),
+                            },
+                          ]}
+                        />
+                      </div>
                     )}
                   </div>
                 </CardContent>

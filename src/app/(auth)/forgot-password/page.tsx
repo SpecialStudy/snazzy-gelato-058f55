@@ -16,7 +16,7 @@ export default async function ForgotPasswordPage() {
       <ForgotPasswordForm configured={isSupabaseConfigured()} />
       <Link
         href="/login"
-        className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+        className="mt-3 inline-flex h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
       >
         <ArrowLeft className="size-4" aria-hidden />
         {t('auth.backToLogin')}

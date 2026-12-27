@@ -24,10 +24,10 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-9 gap-1.5 rounded-full px-3.5 text-xs',
+  sm: 'h-11 gap-1.5 rounded-full px-4 text-xs',
   md: 'h-11 gap-2 rounded-full px-5 text-sm',
   lg: 'h-12 gap-2 rounded-full px-6 text-[15px]',
-  icon: 'size-10 rounded-full',
+  icon: 'size-11 rounded-full',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -201,7 +201,7 @@ export function CardLink({
     <Link
       href={href}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-[11px] leading-none font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary-soft',
+        'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-surface-2 px-3.5 text-[11px] leading-none font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary-soft',
         className,
       )}
     >

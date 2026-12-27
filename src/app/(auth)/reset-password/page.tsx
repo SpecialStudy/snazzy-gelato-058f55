@@ -22,7 +22,7 @@ export default async function ResetPasswordPage() {
           <FormBanner variant="error">{t('auth.resetInvalidLink')}</FormBanner>
           <Link
             href="/forgot-password"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             <ArrowLeft className="size-4" aria-hidden />
             {t('auth.forgotPasswordTitle')}

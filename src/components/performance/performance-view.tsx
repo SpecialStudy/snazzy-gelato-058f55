@@ -188,14 +188,14 @@ export function PerformanceView({
             name="from"
             type="date"
             defaultValue={from}
-            className="h-9 w-auto"
+            className="h-11 w-auto"
           />
         </div>
         <div>
           <label htmlFor="perf-to" className="mb-1 block text-[11px] font-semibold text-muted uppercase">
             {t('common.to')}
           </label>
-          <Input id="perf-to" name="to" type="date" defaultValue={to} className="h-9 w-auto" />
+          <Input id="perf-to" name="to" type="date" defaultValue={to} className="h-11 w-auto" />
         </div>
         {canManage && stores.length > 0 && (
           <div>
@@ -206,7 +206,7 @@ export function PerformanceView({
               id="perf-store"
               name="store"
               defaultValue={storeId ?? ''}
-              className="h-9 w-auto min-w-40"
+              className="h-11 w-auto min-w-40"
             >
               <option value="">{t('dashboard.allStores')}</option>
               {stores.map((store) => (
@@ -217,7 +217,7 @@ export function PerformanceView({
             </Select>
           </div>
         )}
-        <Button type="submit" size="sm" variant="secondary" className="h-9">
+        <Button type="submit" size="sm" variant="secondary">
           {t('common.apply')}
         </Button>
         <span className="ml-auto self-center text-xs text-muted">
@@ -284,44 +284,106 @@ export function PerformanceView({
                 className="border-0 bg-transparent py-10"
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs text-muted">
-                      <th className="py-2 pr-2 font-medium">#</th>
-                      <th className="py-2 pr-3 font-medium">{t('common.employee')}</th>
-                      <th className="py-2 pr-3 font-medium">{t('common.store')}</th>
-                      <th className="py-2 pr-3 text-right font-medium">{t('performance.completed')}</th>
-                      <th className="py-2 pr-3 text-right font-medium">{t('performance.overdue')}</th>
-                      <th className="py-2 pr-3 text-right font-medium">{t('performance.attendanceDays')}</th>
-                      <th className="py-2 pr-3 text-right font-medium">{t('performance.lateDays')}</th>
-                      <th className="py-2 text-right font-medium">{t('performance.score')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row, index) => (
-                      <tr key={row.id} className="border-b border-border/60 last:border-0">
-                        <td className="py-2.5 pr-2 text-xs font-semibold text-muted">{index + 1}</td>
-                        <td className="py-2.5 pr-3 font-medium">
-                          <span className="block max-w-40 truncate sm:max-w-52">{row.employeeName}</span>
-                        </td>
-                        <td className="py-2.5 pr-3 text-xs text-muted">
-                          <span className="block max-w-32 truncate">{row.storeName}</span>
-                        </td>
-                        <td className="py-2.5 pr-3 text-right tabular-nums">{row.completedTasks}</td>
-                        <td className="py-2.5 pr-3 text-right tabular-nums">{row.overdueTasks}</td>
-                        <td className="py-2.5 pr-3 text-right tabular-nums">{row.attendanceDays}</td>
-                        <td className="py-2.5 pr-3 text-right tabular-nums">{row.lateDays}</td>
-                        <td className="py-2.5 text-right">
-                          <Badge tone={scoreTone(row.score)}>
-                            {formatPercent(row.score, locale, 1)}
-                          </Badge>
-                        </td>
+              <>
+                {/* Mobile: stacked ranking cards (no horizontal table scroll) */}
+                <ul className="divide-y divide-border md:hidden">
+                  {rows.map((row, index) => (
+                    <li key={row.id} className="py-3 first:pt-0 last:pb-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold break-words">
+                            <span className="mr-1 text-muted">{index + 1}.</span>
+                            {row.employeeName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted">{row.storeName}</p>
+                        </div>
+                        <Badge tone={scoreTone(row.score)}>
+                          {formatPercent(row.score, locale, 1)}
+                        </Badge>
+                      </div>
+                      <dl className="mt-2.5 grid grid-cols-4 gap-1.5 rounded-2xl border border-border bg-surface-2 px-2 py-2 text-center">
+                        <div>
+                          <dt className="text-[10px] leading-tight text-muted">
+                            {t('performance.completed')}
+                          </dt>
+                          <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                            {row.completedTasks}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10px] leading-tight text-muted">
+                            {t('performance.overdue')}
+                          </dt>
+                          <dd
+                            className={
+                              row.overdueTasks > 0
+                                ? 'mt-0.5 text-sm font-semibold text-danger tabular-nums'
+                                : 'mt-0.5 text-sm font-semibold tabular-nums'
+                            }
+                          >
+                            {row.overdueTasks}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10px] leading-tight text-muted">
+                            {t('performance.attendanceDays')}
+                          </dt>
+                          <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                            {row.attendanceDays}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[10px] leading-tight text-muted">
+                            {t('performance.lateDays')}
+                          </dt>
+                          <dd className="mt-0.5 text-sm font-semibold tabular-nums">
+                            {row.lateDays}
+                          </dd>
+                        </div>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs text-muted">
+                        <th className="py-2 pr-2 font-medium">#</th>
+                        <th className="py-2 pr-3 font-medium">{t('common.employee')}</th>
+                        <th className="py-2 pr-3 font-medium">{t('common.store')}</th>
+                        <th className="py-2 pr-3 text-right font-medium">{t('performance.completed')}</th>
+                        <th className="py-2 pr-3 text-right font-medium">{t('performance.overdue')}</th>
+                        <th className="py-2 pr-3 text-right font-medium">{t('performance.attendanceDays')}</th>
+                        <th className="py-2 pr-3 text-right font-medium">{t('performance.lateDays')}</th>
+                        <th className="py-2 text-right font-medium">{t('performance.score')}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {rows.map((row, index) => (
+                        <tr key={row.id} className="border-b border-border/60 last:border-0">
+                          <td className="py-2.5 pr-2 text-xs font-semibold text-muted">{index + 1}</td>
+                          <td className="py-2.5 pr-3 font-medium">
+                            <span className="block max-w-40 truncate sm:max-w-52">{row.employeeName}</span>
+                          </td>
+                          <td className="py-2.5 pr-3 text-xs text-muted">
+                            <span className="block max-w-32 truncate">{row.storeName}</span>
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{row.completedTasks}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{row.overdueTasks}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{row.attendanceDays}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{row.lateDays}</td>
+                          <td className="py-2.5 text-right">
+                            <Badge tone={scoreTone(row.score)}>
+                              {formatPercent(row.score, locale, 1)}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

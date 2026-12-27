@@ -17,7 +17,7 @@ export default function NotFound() {
         <p className="mt-2 text-sm leading-relaxed text-muted">{t('errors.notFoundDesc')}</p>
         <Link
           href="/dashboard"
-          className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover"
+          className="mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover"
         >
           <ArrowLeft className="size-4" aria-hidden />
           {t('errors.goHome')}

@@ -81,7 +81,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted transition hover:text-foreground"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted transition hover:text-foreground"
           >
             <X className="size-4" aria-hidden />
           </button>

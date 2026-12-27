@@ -19,6 +19,7 @@ import {
 import { useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import {
   Avatar,
@@ -178,7 +179,7 @@ export function EmployeesView({
       ) : (
         <>
           {/* Mobile: employee cards (no horizontal table scroll) */}
-          <div className="grid grid-cols-1 gap-3 sm:hidden">
+          <div className="grid grid-cols-1 gap-3 md:hidden">
             {filtered.map((employee) => (
               <Card key={employee.id}>
                 <CardContent className="p-4">
@@ -202,6 +203,17 @@ export function EmployeesView({
                         </Badge>
                       </div>
                     </div>
+                    <ActionMenu
+                      label={t('common.moreActions')}
+                      items={[
+                        {
+                          key: 'edit',
+                          label: t('common.edit'),
+                          icon: Pencil,
+                          onSelect: () => setEditing(employee),
+                        },
+                      ]}
+                    />
                   </div>
 
                   <dl className="mt-3 space-y-1.5 text-xs">
@@ -231,27 +243,18 @@ export function EmployeesView({
                   <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/70 pt-3">
                     <Link
                       href={`/employees/${employee.id}`}
-                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary-soft px-3 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                      className="native-tap inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary-soft px-3 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
                     >
                       <UserRound className="size-3.5 shrink-0" aria-hidden />
                       {t('employees.viewProfile')}
                     </Link>
                     <Link
                       href={`/tasks?assignee=${employee.id}`}
-                      className="native-tap inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-xs font-semibold transition hover:border-primary/40"
+                      className="native-tap inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 text-xs font-semibold transition hover:border-primary/40"
                     >
                       <ListChecks className="size-3.5 shrink-0" aria-hidden />
                       {t('employees.relatedTasks')}
                     </Link>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setEditing(employee)}
-                      className="col-span-2 h-10"
-                    >
-                      <Pencil className="size-3.5" aria-hidden />
-                      {t('common.edit')}
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -259,9 +262,8 @@ export function EmployeesView({
           </div>
 
           {/* Desktop: table */}
-          <Card className="hidden overflow-hidden sm:block">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+          <Card className="hidden md:block">
+            <table className="w-full text-sm">
               <thead className="bg-surface-2 text-left text-xs text-muted">
                 <tr>
                   <th className="px-4 py-3 font-medium sm:px-5">{t('common.name')}</th>
@@ -302,9 +304,9 @@ export function EmployeesView({
                     </td>
                     <td className="px-4 py-3">
                       {employee.storeNames.length > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-                          <StoreIcon className="size-3.5" aria-hidden />
-                          {employee.storeNames.join(', ')}
+                        <span className="inline-flex max-w-48 items-center gap-1.5 text-xs text-muted">
+                          <StoreIcon className="size-3.5 shrink-0" aria-hidden />
+                          <span className="truncate">{employee.storeNames.join(', ')}</span>
                         </span>
                       ) : (
                         <span className="text-xs text-muted">{t('employees.unassigned')}</span>
@@ -319,25 +321,27 @@ export function EmployeesView({
                       <div className="inline-flex items-center gap-2">
                         <Link
                           href={`/employees/${employee.id}`}
-                          className="inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-primary transition hover:bg-primary-soft"
+                          className="inline-flex h-11 items-center rounded-full px-3 text-xs font-semibold text-primary transition hover:bg-primary-soft"
                         >
                           {t('common.view')}
                         </Link>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setEditing(employee)}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          {t('common.edit')}
-                        </Button>
+                        <ActionMenu
+                          label={t('common.moreActions')}
+                          items={[
+                            {
+                              key: 'edit',
+                              label: t('common.edit'),
+                              icon: Pencil,
+                              onSelect: () => setEditing(employee),
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
           </Card>
         </>
       )}

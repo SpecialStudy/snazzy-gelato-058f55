@@ -17,7 +17,7 @@ import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import type { TranslationKey, Translator } from '@/i18n';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
-import { ActionButton } from '@/components/ui/action-button';
+import { ActionMenu } from '@/components/ui/action-menu';
 import { ADJUSTMENT_TONE, Badge } from '@/components/ui/badge';
 import { StatCard } from '@/components/ui/stat-card';
 import {
@@ -260,8 +260,8 @@ export function BonusesView({
             onClick={() => setTab('rules')}
             className={
               tab === 'rules'
-                ? 'inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-3.5 py-1.5 text-sm font-semibold text-primary'
-                : 'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium text-muted transition hover:text-foreground'
+                ? 'inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary-soft px-3.5 py-1.5 text-sm font-semibold text-primary'
+                : 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium text-muted transition hover:text-foreground'
             }
           >
             {t('bonuses.rules')}
@@ -276,8 +276,8 @@ export function BonusesView({
             onClick={() => setTab('records')}
             className={
               tab === 'records'
-                ? 'inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-3.5 py-1.5 text-sm font-semibold text-primary'
-                : 'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium text-muted transition hover:text-foreground'
+                ? 'inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary-soft px-3.5 py-1.5 text-sm font-semibold text-primary'
+                : 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium text-muted transition hover:text-foreground'
             }
           >
             {t('bonuses.records')}
@@ -293,7 +293,7 @@ export function BonusesView({
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as 'all' | AdjustmentStatus)}
               aria-label={t('bonuses.filterStatus')}
-              className="h-9 w-auto min-w-36"
+              className="h-11 w-auto min-w-36"
             >
               <option value="all">{t('bonuses.allStatuses')}</option>
               {statuses.map((status) => (
@@ -391,29 +391,29 @@ export function BonusesView({
                       {t('common.updatedAt')}: {formatDate(rule.updatedAt, locale)}
                     </span>
                     {canEditRules && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setRuleModal({ open: true, rule })}
-                        >
-                          <Pencil className="size-3.5" aria-hidden />
-                          {t('common.edit')}
-                        </Button>
-                        <ActionButton
-                          size="sm"
-                          variant="ghost"
-                          action={() => deleteRuleAction({ id: rule.id })}
-                          confirmTitle={t('common.delete')}
-                          confirmMessage={t('bonuses.deleteRuleConfirm')}
-                          confirmLabel={t('common.delete')}
-                          confirmVariant="danger"
-                          successMessage={t('bonuses.ruleDeleted')}
-                          aria-label={t('common.delete')}
-                        >
-                          <Trash2 className="size-3.5 text-danger" aria-hidden />
-                        </ActionButton>
-                      </div>
+                      <ActionMenu
+                        label={t('common.moreActions')}
+                        items={[
+                          {
+                            key: 'edit',
+                            label: t('common.edit'),
+                            icon: Pencil,
+                            onSelect: () => setRuleModal({ open: true, rule }),
+                          },
+                          {
+                            key: 'delete',
+                            label: t('common.delete'),
+                            icon: Trash2,
+                            tone: 'danger',
+                            action: () => deleteRuleAction({ id: rule.id }),
+                            confirmTitle: t('common.delete'),
+                            confirmMessage: t('bonuses.deleteRuleConfirm'),
+                            confirmLabel: t('common.delete'),
+                            confirmVariant: 'danger',
+                            successMessage: t('bonuses.ruleDeleted'),
+                          },
+                        ]}
+                      />
                     )}
                   </div>
                 </CardContent>
@@ -444,7 +444,87 @@ export function BonusesView({
       ) : (
         <Card>
           <CardContent className="p-0 sm:p-0">
-            <div className="overflow-x-auto">
+            {/* Mobile: stacked adjustment cards (no horizontal table scroll) */}
+            <ul className="divide-y divide-border md:hidden">
+              {filteredRecords.map((record) => (
+                <li key={record.id} className="space-y-3 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold break-words">{record.employeeName}</p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {record.storeName} · {record.ruleName ?? t('bonuses.noRule')}
+                      </p>
+                    </div>
+                    <Badge tone={STATUS_TONE[record.status]}>
+                      {t(`bonuses.${record.status}`)}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {record.ruleType && (
+                      <Badge tone={record.ruleType === 'bonus' ? 'success' : 'danger'}>
+                        {t(`bonuses.${record.ruleType}`)}
+                      </Badge>
+                    )}
+                    <span
+                      className={
+                        record.ruleType === 'penalty'
+                          ? 'text-sm font-bold text-danger tabular-nums'
+                          : record.ruleType === 'bonus'
+                            ? 'text-sm font-bold text-success tabular-nums'
+                            : 'text-sm font-bold tabular-nums'
+                      }
+                    >
+                      {record.ruleType === 'penalty' ? '−' : record.ruleType === 'bonus' ? '+' : ''}
+                      {formatCurrency(record.amount, locale)}
+                    </span>
+                  </div>
+
+                  <p className="rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs leading-relaxed whitespace-pre-wrap">
+                    {record.reason}
+                  </p>
+
+                  <div className="space-y-0.5 text-[11px] text-muted">
+                    <p>
+                      {formatDate(record.createdAt, locale)}
+                      {record.createdByName
+                        ? ` · ${t('bonuses.createdBy')}: ${record.createdByName}`
+                        : ''}
+                    </p>
+                    {record.status === 'approved' && record.approvedAt && (
+                      <p>
+                        {t('bonuses.approvedBy')}: {record.approvedByName ?? '—'} ·{' '}
+                        {formatDate(record.approvedAt, locale)}
+                      </p>
+                    )}
+                    {record.status === 'proposed' && <p>{t('bonuses.proposedNote')}</p>}
+                  </div>
+
+                  {canMutate && record.status === 'proposed' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        size="md"
+                        variant="success"
+                        onClick={() => setReviewTarget({ record, decision: 'approve' })}
+                      >
+                        <Check className="size-4" aria-hidden />
+                        {t('bonuses.approve')}
+                      </Button>
+                      <Button
+                        size="md"
+                        variant="outline"
+                        onClick={() => setReviewTarget({ record, decision: 'reject' })}
+                      >
+                        <X className="size-4" aria-hidden />
+                        {t('bonuses.reject')}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted">

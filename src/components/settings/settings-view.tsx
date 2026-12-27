@@ -557,25 +557,12 @@ export function SettingsView({
         </div>
         <div className="space-y-4">
           <PasswordCard />
-          {isSuperAdmin ? (
-            settings ? (
+          {isSuperAdmin &&
+            (settings ? (
               <GlobalSettingsCard settings={settings} />
             ) : (
               <FormBanner variant="warning">{t('errors.generic')}</FormBanner>
-            )
-          ) : (
-            <Card>
-              <CardHeader>
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <ShieldCheck className="size-4 text-primary" aria-hidden />
-                    {t('settings.globalSettings')}
-                  </CardTitle>
-                  <CardDescription>{t('settings.adminOnly')}</CardDescription>
-                </div>
-              </CardHeader>
-            </Card>
-          )}
+            ))}
         </div>
       </div>
     </div>

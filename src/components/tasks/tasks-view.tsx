@@ -387,7 +387,7 @@ export function TasksView({
           <button
             type="button"
             onClick={() => setAssignee('all')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-2.5 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
             aria-label={t('tasks.clearFilters')}
           >
             {t('tasks.assigneeFilter', { name: assigneeLabel ?? t('common.employee') })}
@@ -398,7 +398,7 @@ export function TasksView({
           <button
             type="button"
             onClick={() => setStoreId('all')}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-2.5 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
             aria-label={t('tasks.clearFilters')}
           >
             {storeLabel ?? t('common.store')}
@@ -554,7 +554,7 @@ export function TasksView({
                         <td className="px-4 py-3 text-right align-middle">
                           <Link
                             href={`/tasks/${task.id}`}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-soft px-3.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary-soft px-3.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
                           >
                             {t('dashboard.openTask')}
                             <ArrowRight className="size-3.5" aria-hidden />

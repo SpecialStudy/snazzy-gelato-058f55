@@ -11,7 +11,6 @@ import {
   LogIn,
   LogOut,
   MapPin,
-  RefreshCw,
   Search,
   Timer,
   Users,
@@ -392,6 +391,7 @@ export function AttendanceView({
 
   const checkedIn = Boolean(todayRecord);
   const checkedOut = Boolean(todayRecord?.checkOutTime);
+  const hasFilters = search.trim().length > 0 || filterStore !== 'all' || quickFilter !== null;
 
   return (
     <div>
@@ -743,16 +743,22 @@ export function AttendanceView({
                     ))}
                   </Select>
                 )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => router.refresh()}
-                  className="ml-auto"
-                >
-                  <RefreshCw className="size-3.5" aria-hidden />
-                  {t('common.reset')}
-                </Button>
+                {hasFilters && (
+                  <Button
+                    type="button"
+                    size="md"
+                    variant="ghost"
+                    onClick={() => {
+                      setSearch('');
+                      setFilterStore('all');
+                      setQuickFilter(null);
+                    }}
+                    className="ml-auto"
+                  >
+                    <X className="size-4" aria-hidden />
+                    {t('common.reset')}
+                  </Button>
+                )}
               </div>
 
               {filteredHistory.length === 0 ? (

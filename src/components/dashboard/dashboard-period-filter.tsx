@@ -116,7 +116,7 @@ export function DashboardPeriodFilter({
         </div>
         <button
           type="submit"
-          className="col-span-2 inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_14px_28px_-16px_color-mix(in_oklab,var(--primary)_90%,transparent)] transition hover:bg-primary-hover active:scale-[0.97] sm:col-span-1"
+          className="col-span-2 inline-flex h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_14px_28px_-16px_color-mix(in_oklab,var(--primary)_90%,transparent)] transition hover:bg-primary-hover active:scale-[0.97] sm:col-span-1"
         >
           {t('common.apply')}
         </button>

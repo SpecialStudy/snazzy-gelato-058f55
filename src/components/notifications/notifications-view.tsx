@@ -268,7 +268,7 @@ export function NotificationsView({
                       <Link
                         href={item.link}
                         onClick={() => openNotification(item)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition hover:bg-primary-hover"
+                        className="inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground transition hover:bg-primary-hover"
                       >
                         {t('notifications.open')}
                         <ArrowUpRight className="size-3.5" aria-hidden />

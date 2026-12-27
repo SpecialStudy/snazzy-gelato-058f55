@@ -167,7 +167,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     <div>
       <Link
         href="/tasks"
-        className="mb-4 inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-muted shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04)] transition hover:border-primary/40 hover:text-primary"
+        className="mb-4 inline-flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-muted shadow-[0_1px_2px_rgb(var(--shadow-color)/0.04)] transition hover:border-primary/40 hover:text-primary"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         {t('tasks.backToList')}

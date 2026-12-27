@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Download,
   FileBarChart,
   FileSpreadsheet,
@@ -99,28 +100,11 @@ export function ReportsView({
         title={t('reports.title')}
         description={t('reports.subtitle')}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void download('xlsx')}
-              loading={downloading === 'xlsx'}
-              disabled={exportingDisabled}
-            >
-              {downloading !== 'xlsx' && <FileSpreadsheet className="size-4 text-success" aria-hidden />}
-              {downloading === 'xlsx' ? t('reports.generating') : t('reports.exportExcel')}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void download('pdf')}
-              loading={downloading === 'pdf'}
-              disabled={exportingDisabled}
-            >
-              {downloading !== 'pdf' && <FileText className="size-4 text-danger" aria-hidden />}
-              {downloading === 'pdf' ? t('reports.generating') : t('reports.exportPdf')}
-            </Button>
-          </>
+          <ExportMenu
+            loading={downloading !== null}
+            disabled={exportingDisabled}
+            onExport={(format) => void download(format)}
+          />
         }
       />
 
@@ -143,7 +127,7 @@ export function ReportsView({
                 htmlFor="report-type"
                 className="min-w-52 flex-1 sm:max-w-xs"
               >
-                <Select id="report-type" name="type" defaultValue={type} className="h-9">
+                <Select id="report-type" name="type" defaultValue={type} className="h-11">
                   {TYPE_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {t(option.key)}
@@ -164,7 +148,7 @@ export function ReportsView({
                   name="from"
                   type="date"
                   defaultValue={from}
-                  className="h-9 w-auto"
+                  className="h-11 w-auto"
                 />
               </div>
               <div>
@@ -179,7 +163,7 @@ export function ReportsView({
                   name="to"
                   type="date"
                   defaultValue={to}
-                  className="h-9 w-auto"
+                  className="h-11 w-auto"
                 />
               </div>
 
@@ -189,7 +173,7 @@ export function ReportsView({
                     id="report-store"
                     name="store"
                     defaultValue={storeId ?? ''}
-                    className="h-9 w-auto min-w-44"
+                    className="h-11 w-auto min-w-44"
                   >
                     <option value="">{t('reports.allStores')}</option>
                     {stores.map((store) => (
@@ -201,7 +185,7 @@ export function ReportsView({
                 </Field>
               )}
 
-              <Button type="submit" size="sm" variant="secondary" className="h-9">
+              <Button type="submit" size="sm" variant="secondary">
                 <Filter className="size-3.5" aria-hidden />
                 {t('reports.apply')}
               </Button>
@@ -249,36 +233,57 @@ export function ReportsView({
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-y border-border bg-surface-2 text-left text-xs text-muted">
-                    {columns.map((column) => (
-                      <th key={column} className="px-4 py-3 font-medium whitespace-nowrap">
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, rowIndex) => (
-                    <tr
-                      key={rowIndex}
-                      className="border-b border-border/60 align-top last:border-0"
-                    >
-                      {columns.map((column, columnIndex) => (
-                        <td
-                          key={column}
-                          className="max-w-72 px-4 py-2.5 text-xs leading-relaxed break-words whitespace-pre-wrap"
-                        >
+            <>
+              {/* Mobile: stacked column/value rows (no horizontal table scroll) */}
+              <ul className="divide-y divide-border md:hidden">
+                {rows.map((row, rowIndex) => (
+                  <li key={rowIndex} className="space-y-2 p-4">
+                    {columns.map((column, columnIndex) => (
+                      <div
+                        key={column}
+                        className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-3 text-xs leading-relaxed"
+                      >
+                        <span className="font-medium break-words text-muted">{column}</span>
+                        <span className="break-words whitespace-pre-wrap">
                           {row[columnIndex] ?? ''}
-                        </td>
+                        </span>
+                      </div>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-y border-border bg-surface-2 text-left text-xs text-muted">
+                      {columns.map((column) => (
+                        <th key={column} className="px-4 py-3 font-medium whitespace-nowrap">
+                          {column}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {rows.map((row, rowIndex) => (
+                      <tr
+                        key={rowIndex}
+                        className="border-b border-border/60 align-top last:border-0"
+                      >
+                        {columns.map((column, columnIndex) => (
+                          <td
+                            key={column}
+                            className="max-w-72 px-4 py-2.5 text-xs leading-relaxed break-words whitespace-pre-wrap"
+                          >
+                            {row[columnIndex] ?? ''}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -287,6 +292,92 @@ export function ReportsView({
         <Download className="size-3.5" aria-hidden />
         {t('reports.pdfNote')}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Single primary export action whose format choices (Excel / PDF) live in a
+ * contextual menu, so the report header does not offer two competing buttons.
+ */
+function ExportMenu({
+  loading,
+  disabled,
+  onExport,
+}: {
+  loading: boolean;
+  disabled: boolean;
+  onExport: (format: 'xlsx' | 'pdf') => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  const choose = (format: 'xlsx' | 'pdf') => {
+    setOpen(false);
+    if (loading || disabled) return;
+    onExport(format);
+  };
+
+  return (
+    <div className="relative" ref={ref}>
+      <Button
+        type="button"
+        size="sm"
+        onClick={() => setOpen((value) => !value)}
+        loading={loading}
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        {!loading && <Download className="size-4" aria-hidden />}
+        {loading ? t('reports.generating') : t('common.export')}
+        {!loading && <ChevronDown className="size-4" aria-hidden />}
+      </Button>
+
+      {open && !disabled && (
+        <div
+          role="menu"
+          className="animate-in-up absolute top-full right-0 z-30 mt-2 w-56 rounded-[20px] border border-border bg-surface p-1.5 shadow-[0_24px_48px_-20px_rgb(var(--shadow-color)/0.45)]"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => choose('xlsx')}
+            className="flex min-h-11 w-full items-center gap-2 rounded-[14px] px-3 text-left text-sm font-medium transition-colors hover:bg-surface-3"
+          >
+            <FileSpreadsheet className="size-4 shrink-0 text-success" aria-hidden />
+            {t('reports.exportExcel')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => choose('pdf')}
+            className="flex min-h-11 w-full items-center gap-2 rounded-[14px] px-3 text-left text-sm font-medium transition-colors hover:bg-surface-3"
+          >
+            <FileText className="size-4 shrink-0 text-danger" aria-hidden />
+            {t('reports.exportPdf')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

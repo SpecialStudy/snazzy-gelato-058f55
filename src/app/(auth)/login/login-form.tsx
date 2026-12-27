@@ -108,7 +108,7 @@ export function LoginForm({
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-2 text-muted transition hover:bg-surface-3 hover:text-foreground"
+            className="absolute top-1/2 right-1 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-surface-3 hover:text-foreground"
             aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
           >
             {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
@@ -119,7 +119,7 @@ export function LoginForm({
       <div className="flex items-center justify-end">
         <Link
           href="/forgot-password"
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="inline-flex h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           {t('auth.forgotPassword')}
         </Link>
