@@ -126,6 +126,86 @@ export function DashboardTaskList({
   );
 }
 
+/**
+ * Task-first card list for the employee home: every card shows priority,
+ * derived status, deadline and an explicit "Open" action in one tap.
+ */
+export function DashboardTaskCardList({
+  items,
+  t,
+  locale,
+  empty,
+}: {
+  items: DashboardTaskRow[];
+  t: Translator;
+  locale: Locale;
+  empty: string;
+}) {
+  if (items.length === 0) {
+    return <EmptyLine>{empty}</EmptyLine>;
+  }
+
+  return (
+    <ul className="space-y-2.5">
+      {items.map((task) => {
+        const overdue = task.status === 'overdue';
+        const status: TaskStatus = task.status ?? 'new';
+        return (
+          <li key={task.id}>
+            <Link
+              href={`/tasks/${task.id}`}
+              className="native-tap group flex flex-col gap-3 rounded-[22px] border border-border/70 bg-surface-2/70 p-3.5 transition-colors hover:border-primary/40 hover:bg-surface-2 min-[430px]:flex-row min-[430px]:items-center"
+            >
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <DateBlock
+                  value={task.deadline}
+                  locale={locale}
+                  tone={overdue ? 'danger' : status === 'approved' ? 'success' : 'primary'}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={TASK_STATUS_TONE[status]}>{t(`statuses.${status}`)}</Badge>
+                    <Badge tone={PRIORITY_TONE[task.priority]}>
+                      {t(`priorities.${task.priority}`)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 text-[14px] leading-snug font-bold break-words sm:text-[15px]">
+                    {task.title}
+                  </p>
+                  <p
+                    className={cn(
+                      'mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs',
+                      overdue ? 'font-semibold text-danger' : 'text-muted',
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+                      {formatRelative(task.deadline, locale)}
+                    </span>
+                    {task.storeName && task.storeName !== '—' && (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="inline-flex min-w-0 items-center gap-1">
+                          <StoreIcon className="size-3 shrink-0" aria-hidden />
+                          <span className="max-w-36 truncate">{task.storeName}</span>
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 self-stretch rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-[0_12px_24px_-14px_rgba(91,61,245,0.8)] transition-colors group-hover:bg-primary/90 min-[430px]:self-auto">
+                {t('dashboard.openTask')}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function DashboardNotificationList({
   items,
   locale,

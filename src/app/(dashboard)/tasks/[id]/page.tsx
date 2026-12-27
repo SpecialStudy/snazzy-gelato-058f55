@@ -153,6 +153,13 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   const taskAttachments = attachmentsBySubmission.get('none') ?? [];
 
   const deadlinePassed = isTaskOverdue(task);
+  // Manager's return note for a task sent back for correction, surfaced at
+  // the top of the employee's task screen next to status and deadline.
+  const latestRejection = submissions.find((submission) => submission.status === 'rejected') ?? null;
+  const returnComment =
+    task.status === 'rejected' && latestRejection?.review_comment
+      ? latestRejection.review_comment
+      : null;
 
   return (
     <div>
@@ -188,6 +195,18 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         </span>
       </div>
 
+      {returnComment && (
+        <Card className="mb-4 border-danger/30 bg-danger-soft/40">
+          <CardContent className="p-4 sm:p-5">
+            <p className="flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-danger uppercase">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
+              {t('tasks.managerFeedback')}
+            </p>
+            <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">{returnComment}</p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Mobile meta summary — the desktop sidebar is below the workflow on small screens */}
       <Card className="mb-4 xl:hidden">
         <CardContent className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 text-sm">
@@ -203,9 +222,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       </Card>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+        <div className="flex flex-col gap-4 xl:col-span-2">
           {/* Workflow */}
-          <Card>
+          <Card className={isAssignee ? 'order-2' : 'order-1'}>
             <CardHeader>
               <div>
                 <CardTitle>{t('tasks.workflow')}</CardTitle>
@@ -284,7 +303,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           </Card>
 
           {/* Description / instructions */}
-          <Card>
+          <Card className={isAssignee ? 'order-1' : 'order-2'}>
             <CardHeader>
               <div>
                 <CardTitle>{t('tasks.description')}</CardTitle>
@@ -337,7 +356,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           </Card>
 
           {/* Submissions */}
-          <Card>
+          <Card className="order-3">
             <CardHeader>
               <div>
                 <CardTitle>{t('tasks.submissionHistory')}</CardTitle>

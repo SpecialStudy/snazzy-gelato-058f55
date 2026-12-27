@@ -101,12 +101,16 @@ export interface DashboardData {
   attendanceTrend: Array<{ date: string; present: number; late: number }>;
   storeComparison: Array<{ storeId: string; name: string; score: number; completed: number; overdue: number }>;
   ranking: Array<{ id: string; name: string; storeName: string; score: number; completed: number; overdue: number }>;
-  upcoming: Array<{ id: string; title: string; deadline: string; priority: Task['priority']; assigneeName: string; storeName: string }>;
+  upcoming: DashboardTaskItem[];
   pending: Array<{ submissionId: string; taskId: string; taskTitle: string; employeeName: string; submittedAt: string }>;
   /** Open tasks (scoped to the caller for employees) whose deadline falls today. */
   todayTasks: DashboardTaskItem[];
   /** Open tasks past their deadline. */
   overdueList: DashboardTaskItem[];
+  /** Employee's actionable tasks: overdue first, then nearest deadline. */
+  myActiveTaskList: DashboardTaskItem[];
+  /** Employee's compact task counters. */
+  myTaskCounts: { assigned: number; completed: number; inProgress: number; overdue: number };
   /** Approved tasks whose completion date is today. */
   completedToday: number;
   /** Approved vs open task progress for the caller's scope. */
@@ -419,24 +423,21 @@ export async function getDashboardData(
     .filter((row) => ctx.role === 'super_admin' || ctx.accessibleStoreIds.includes(row.storeId))
     .sort((a, b) => b.score - a.score);
 
-  // ---- Lists ----
-  const upcoming = tasks
-    .filter((task) => {
-      if (ctx.role === 'employee' && task.assigned_to !== ctx.userId) return false;
-      const status = derivedStatus.get(task.id)!;
-      return isTaskOpen(status) && status !== 'overdue' && new Date(task.deadline).getTime() >= nowMs;
-    })
-    .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
-    .slice(0, 6)
-    .map((task) => ({
-      id: task.id,
-      title: task.title,
-      deadline: task.deadline,
-      priority: task.priority,
-      assigneeName: profileById.get(task.assigned_to)?.full_name ?? '—',
-      storeName: storeById.get(task.store_id)?.name ?? '—',
-    }));
+  // ---- Today's task lists (employees only ever see their own tasks) ----
+  const scopedTasks =
+    ctx.role === 'employee' ? tasks.filter((task) => task.assigned_to === ctx.userId) : tasks;
+  const toTaskItem = (task: Task): DashboardTaskItem => ({
+    id: task.id,
+    title: task.title,
+    status: derivedStatus.get(task.id)!,
+    priority: task.priority,
+    deadline: task.deadline,
+    storeName: storeById.get(task.store_id)?.name ?? '—',
+    assigneeName: profileById.get(task.assigned_to)?.full_name ?? '—',
+    timezone: timezoneOf(task.store_id),
+  });
 
+  // ---- Lists ----
   const pending = submissions
     .slice()
     .sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime())
@@ -457,19 +458,15 @@ export async function getDashboardData(
     return plan.start_date <= day && plan.end_date >= day;
   }).length;
 
-  // ---- Today's task lists (employees only ever see their own tasks) ----
-  const scopedTasks =
-    ctx.role === 'employee' ? tasks.filter((task) => task.assigned_to === ctx.userId) : tasks;
-  const toTaskItem = (task: Task): DashboardTaskItem => ({
-    id: task.id,
-    title: task.title,
-    status: derivedStatus.get(task.id)!,
-    priority: task.priority,
-    deadline: task.deadline,
-    storeName: storeById.get(task.store_id)?.name ?? '—',
-    assigneeName: profileById.get(task.assigned_to)?.full_name ?? '—',
-    timezone: timezoneOf(task.store_id),
-  });
+  // Open tasks still ahead of their deadline (overdue tasks live in their own list).
+  const upcoming = scopedTasks
+    .filter((task) => {
+      const status = derivedStatus.get(task.id)!;
+      return isTaskOpen(status) && status !== 'overdue' && new Date(task.deadline).getTime() >= nowMs;
+    })
+    .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
+    .slice(0, 6)
+    .map(toTaskItem);
 
   const todayTasks = scopedTasks
     .filter((task) => {
@@ -488,6 +485,29 @@ export async function getDashboardData(
     .sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime())
     .slice(0, 6)
     .map(toTaskItem);
+
+  // Employee home "Bugungi vazifalar": everything still open for this user,
+  // overdue first (oldest deadline first), then by nearest deadline.
+  const myActiveTaskList = scopedTasks
+    .filter((task) => isTaskOpen(derivedStatus.get(task.id)!))
+    .sort((a, b) => {
+      const aOverdue = derivedStatus.get(a.id) === 'overdue' ? 0 : 1;
+      const bOverdue = derivedStatus.get(b.id) === 'overdue' ? 0 : 1;
+      if (aOverdue !== bOverdue) return aOverdue - bOverdue;
+      return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+    })
+    .slice(0, 12)
+    .map(toTaskItem);
+
+  const myTaskCounts = {
+    assigned: scopedTasks.filter((task) => task.status !== 'cancelled').length,
+    completed: scopedTasks.filter((task) => task.status === 'approved').length,
+    inProgress: scopedTasks.filter((task) => {
+      const effective = derivedStatus.get(task.id)!;
+      return effective === 'accepted' || effective === 'in_progress';
+    }).length,
+    overdue: scopedTasks.filter((task) => derivedStatus.get(task.id) === 'overdue').length,
+  };
 
   const completedToday = scopedTasks.filter(
     (task) =>
@@ -575,6 +595,8 @@ export async function getDashboardData(
     pending,
     todayTasks,
     overdueList,
+    myActiveTaskList,
+    myTaskCounts,
     completedToday,
     progress,
     workingNow,

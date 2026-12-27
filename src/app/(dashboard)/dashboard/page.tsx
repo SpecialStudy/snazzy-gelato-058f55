@@ -6,11 +6,9 @@ import {
   Bell,
   CalendarClock,
   CheckCircle2,
-  ClipboardList,
   Clock,
   FileBarChart,
   ListChecks,
-  LogIn,
   Plus,
   Store,
   TrendingUp,
@@ -32,12 +30,11 @@ import {
 import { DashboardPeriodFilter } from '@/components/dashboard/dashboard-period-filter';
 import {
   DashboardExceptionsList,
-  DashboardNotificationList,
   DashboardTaskList,
   DashboardWorkingList,
 } from '@/components/dashboard/dashboard-widgets';
+import { EmployeeHome } from '@/components/dashboard/employee-home';
 import { StatStrip } from '@/components/ui/stat-card';
-import { ProgressRing } from '@/components/ui/progress-ring';
 import {
   Card,
   CardContent,
@@ -46,17 +43,9 @@ import {
   CardLink,
   CardTitle,
   EmptyState,
-  Button,
 } from '@/components/ui/primitives';
 import { Badge } from '@/components/ui/badge';
-import {
-  formatDate,
-  formatDateTime,
-  formatPercent,
-  formatRelative,
-  formatTime,
-  initials,
-} from '@/lib/format';
+import { formatDate, formatRelative, initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Dashboard' };
@@ -95,6 +84,23 @@ export default async function DashboardPage({
   const isAdmin = ctx.role !== 'employee';
   const todayLabel = formatDate(new Date(), locale);
 
+  // Employees get the task-first home; the manager dashboard below is only
+  // ever rendered for store_admin / super_admin (guarded by requireAuth).
+  if (ctx.role === 'employee') {
+    return (
+      <EmployeeHome
+        fullName={ctx.profile.full_name}
+        todayLabel={todayLabel}
+        shift={data.todayShift}
+        taskList={data.myActiveTaskList}
+        counts={data.myTaskCounts}
+        upcoming={data.upcoming}
+        t={t}
+        locale={locale}
+      />
+    );
+  }
+
   const subtitle =
     ctx.role === 'super_admin'
       ? t('dashboard.superAdminSubtitle')
@@ -113,9 +119,8 @@ export default async function DashboardPage({
     cancelled: t('statuses.cancelled'),
   };
 
-  const myScore = data.ranking.find((row) => row.id === ctx.userId)?.score ?? null;
   const firstName = ctx.profile.full_name.trim().split(/\s+/)[0] || ctx.profile.full_name;
-  const myInitials = initials(ctx.profile.full_name) || 'AD';
+  const myInitials = initials(ctx.profile.full_name) || 'HU';
   const rangeLabel = t('dashboard.rangeLabel', {
     from: formatDate(data.period.from, locale),
     to: formatDate(data.period.to, locale),
@@ -263,332 +268,6 @@ export default async function DashboardPage({
           )}
         </div>
       </section>
-
-      {/* Employee today's shift hero */}
-      {!isAdmin && (
-        <div className="mb-4">
-          {data.todayShift && !data.todayShift.checkOutTime ? (
-            <div className="tile-deep relative overflow-hidden rounded-[24px] p-4 shadow-[0_22px_48px_-28px_rgba(30,16,70,0.65)] sm:p-5">
-              <div className="relative flex flex-wrap items-center gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#c4b5fd]/15 ring-1 ring-[#c4b5fd]/25">
-                  <span className="relative flex size-3">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#c4b5fd] opacity-60" />
-                    <span className="relative inline-flex size-3 rounded-full bg-[#c4b5fd]" />
-                  </span>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.16em] text-[#c4b5fd]/80 uppercase">
-                    {t('dashboard.todayShift')}
-                  </p>
-                  <p className="mt-0.5 text-[17px] leading-tight font-bold">{t('dashboard.onShift')}</p>
-                  <p className="mt-1 truncate text-xs text-white/70">
-                    {data.todayShift.storeName} ·{' '}
-                    {t('dashboard.shiftStartedAt', {
-                      time: formatTime(data.todayShift.checkInTime, locale, data.todayShift.timezone),
-                    })}
-                  </p>
-                </div>
-                <Link
-                  href="/attendance"
-                  className="native-tap inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#c4b5fd] px-5 text-sm font-semibold text-[#17112b] transition hover:bg-[#bdf8d0] active:scale-[0.97] sm:w-auto"
-                >
-                  <Clock className="size-4" aria-hidden />
-                  {t('dashboard.manageShift')}
-                  <ArrowRight className="size-4" aria-hidden />
-                </Link>
-              </div>
-            </div>
-          ) : data.todayShift?.checkOutTime ? (
-            <Card className="border-success/25 bg-success-soft/50">
-              <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                  <CheckCircle2 className="size-5" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
-                    {t('dashboard.todayShift')}
-                  </p>
-                  <p className="font-bold">{t('dashboard.shiftEnded')}</p>
-                  <p className="mt-0.5 truncate text-xs text-muted">
-                    {data.todayShift.storeName} ·{' '}
-                    {formatTime(data.todayShift.checkInTime, locale, data.todayShift.timezone)} –{' '}
-                    {formatTime(data.todayShift.checkOutTime, locale, data.todayShift.timezone)}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardContent className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-                  <Clock className="size-5" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
-                    {t('dashboard.todayShift')}
-                  </p>
-                  <p className="mt-0.5 font-bold">{t('dashboard.notCheckedInYet')}</p>
-                </div>
-                <Link href="/attendance" className="native-tap w-full sm:w-auto">
-                  <Button className="w-full sm:w-auto">
-                    <LogIn className="size-4" aria-hidden />
-                    {t('dashboard.checkInNow')}
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
-
-      {/* ============================== EMPLOYEE HOME ============================== */}
-      {!isAdmin && (
-        <>
-          <section aria-labelledby="today-overview" className="mb-4">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <h2 id="today-overview" className={sectionTitleClass}>
-                {t('dashboard.todayOverview')}
-              </h2>
-              <span className="text-[11px] font-medium text-muted">{todayLabel}</span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
-              {/* Completion progress */}
-              <Card className="lg:col-span-2">
-                <CardContent className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                  <div className="flex min-w-0 items-center gap-4">
-                    <ProgressRing
-                      value={data.progress.percent}
-                      size={104}
-                      stroke={10}
-                      label={`${t('dashboard.progressTitle')}: ${data.progress.percent === null ? '—' : `${data.progress.percent}%`}`}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
-                        {t('dashboard.progressTitle')}
-                      </p>
-                      <p className="mt-1 text-lg leading-tight font-bold tracking-tight sm:text-xl">
-                        {t('dashboard.progressCount', {
-                          done: data.progress.completed,
-                          total: data.progress.completed + data.progress.open,
-                        })}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
-                        {t('dashboard.progressHint')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3 rounded-[20px] bg-surface-2 p-4 sm:flex-col sm:items-start sm:gap-2 sm:px-5">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                      <CheckCircle2 className="size-5" aria-hidden />
-                    </span>
-                    <div>
-                      <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">
-                        {t('dashboard.completedToday')}
-                      </p>
-                      <p className="mt-0.5 text-2xl leading-none font-bold text-success tabular-nums">
-                        {data.completedToday}
-                      </p>
-                      <p className="mt-1 text-[10px] text-muted">
-                        {t('dashboard.completedTodayHint')}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Today's tasks */}
-              <Card>
-                <CardHeader>
-                  <div>
-                    <CardTitle>{t('dashboard.todayTasks')}</CardTitle>
-                    <CardDescription>{t('dashboard.todayTasksHint')}</CardDescription>
-                  </div>
-                  <CardLink href="/tasks">{t('nav.myTasks')}</CardLink>
-                </CardHeader>
-                <CardContent className="pt-3">
-                  <DashboardTaskList
-                    items={data.todayTasks}
-                    t={t}
-                    locale={locale}
-                    empty={t('dashboard.noTodayTasks')}
-                    showAssignee={false}
-                  />
-                </CardContent>
-              </Card>
-
-              {/* Overdue tasks */}
-              <Card className={data.overdueList.length > 0 ? 'border-danger/30' : undefined}>
-                <CardHeader>
-                  <div>
-                    <CardTitle>{t('dashboard.overdueTasks')}</CardTitle>
-                    <CardDescription>{t('dashboard.overdueTasksHint')}</CardDescription>
-                  </div>
-                  {data.overdueList.length > 0 ? (
-                    <Badge tone="danger">{data.overdueList.length}</Badge>
-                  ) : (
-                    <CardLink href="/tasks">{t('nav.myTasks')}</CardLink>
-                  )}
-                </CardHeader>
-                <CardContent className="pt-3">
-                  <DashboardTaskList
-                    items={data.overdueList}
-                    t={t}
-                    locale={locale}
-                    empty={t('dashboard.noOverdue')}
-                    showAssignee={false}
-                    badge="status"
-                  />
-                </CardContent>
-              </Card>
-
-              {/* Upcoming deadlines */}
-              <Card>
-                <CardHeader>
-                  <div>
-                    <CardTitle>{t('dashboard.upcomingDeadlines')}</CardTitle>
-                    <CardDescription>{t('dashboard.upcomingHint')}</CardDescription>
-                  </div>
-                  <CardLink href="/tasks">{t('nav.myTasks')}</CardLink>
-                </CardHeader>
-                <CardContent className="pt-3">
-                  <DashboardTaskList
-                    items={data.upcoming}
-                    t={t}
-                    locale={locale}
-                    empty={t('dashboard.noUpcoming')}
-                    showAssignee={false}
-                  />
-                </CardContent>
-              </Card>
-
-              {/* Important notifications */}
-              <Card>
-                <CardHeader>
-                  <div>
-                    <CardTitle>{t('dashboard.importantNotifications')}</CardTitle>
-                  </div>
-                  <CardLink href="/notifications">
-                    <Bell className="size-3.5" aria-hidden />
-                    {t('nav.notifications')}
-                  </CardLink>
-                </CardHeader>
-                <CardContent className="pt-3">
-                  <DashboardNotificationList
-                    items={data.notifications}
-                    locale={locale}
-                    empty={t('dashboard.noUnreadNotifications')}
-                  />
-                </CardContent>
-              </Card>
-            </div>
-          </section>
-
-          {periodFilter}
-
-          <section aria-labelledby="period-analysis">
-            <div className="mb-3">
-              <h2 id="period-analysis" className={sectionTitleClass}>
-                {t('dashboard.periodAnalysis')}
-              </h2>
-              <p className="mt-0.5 text-xs text-muted">{rangeLabel}</p>
-            </div>
-
-            <div className={statGridClass}>
-              <StatStrip
-                label={t('dashboard.periodAnalysis')}
-                items={[
-                  {
-                    label: t('dashboard.openTasks'),
-                    value: data.counts.openTasks,
-                    icon: ListChecks,
-                    tone: 'primary',
-                  },
-                  {
-                    label: t('dashboard.completedTasks'),
-                    value: data.counts.completedTasks,
-                    icon: CheckCircle2,
-                    tone: 'success',
-                  },
-                  {
-                    label: t('dashboard.score'),
-                    value: myScore === null ? '—' : `${myScore}%`,
-                    hint: t('performance.performanceScore'),
-                    icon: TrendingUp,
-                    tone: 'info',
-                  },
-                ]}
-              />
-              <StatStrip
-                label={t('dashboard.periodAnalysis')}
-                items={[
-                  {
-                    label: t('attendance.presentDays'),
-                    value: data.periodStats.attendanceDays,
-                    hint: `${data.periodStats.lateDays} ${t('dashboard.late').toLowerCase()}`,
-                    icon: Clock,
-                    tone: 'success',
-                  },
-                  {
-                    label: t('attendance.attendanceRate'),
-                    value:
-                      data.periodStats.attendanceRate === null
-                        ? '—'
-                        : `${data.periodStats.attendanceRate}%`,
-                    icon: BadgeCheck,
-                    tone: 'primary',
-                  },
-                  {
-                    label: t('dashboard.myPlans'),
-                    value: data.counts.activePlans,
-                    icon: ClipboardList,
-                    tone: 'warning',
-                  },
-                ]}
-              />
-            </div>
-
-            <Card className="mt-4">
-              <CardHeader>
-                <div>
-                  <CardTitle>{t('dashboard.myPerformance')}</CardTitle>
-                  <CardDescription>{t('performance.formulaNote')}</CardDescription>
-                </div>
-                <CardLink href="/performance">{t('nav.performance')}</CardLink>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-[20px] bg-surface-2 p-4">
-                    <p className="text-xs text-muted">{t('performance.score')}</p>
-                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
-                      {myScore === null ? '—' : `${myScore}%`}
-                    </p>
-                  </div>
-                  <div className="rounded-[20px] bg-surface-2 p-4">
-                    <p className="text-xs text-muted">{t('performance.completedTasks')}</p>
-                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
-                      {data.counts.completedTasks}
-                    </p>
-                  </div>
-                  <div className="rounded-[20px] bg-surface-2 p-4">
-                    <p className="text-xs text-muted">{t('attendance.attendanceRate')}</p>
-                    <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
-                      {data.periodStats.attendanceRate === null
-                        ? '—'
-                        : formatPercent(data.periodStats.attendanceRate, locale)}
-                    </p>
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-muted">
-                  {formatDateTime(new Date(), locale)} · {t('dashboard.myAttendanceThisMonth')}
-                </p>
-              </CardContent>
-            </Card>
-
-            {charts}
-          </section>
-        </>
-      )}
 
       {/* ============================== MANAGER HOME ============================== */}
       {isAdmin && (
