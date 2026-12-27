@@ -125,7 +125,7 @@ export function ReportsView({
               <Field
                 label={t('reports.type')}
                 htmlFor="report-type"
-                className="min-w-52 flex-1 sm:max-w-xs"
+                className="min-w-0 flex-1 basis-full sm:basis-auto sm:max-w-xs"
               >
                 <Select id="report-type" name="type" defaultValue={type} className="h-11">
                   {TYPE_OPTIONS.map((option) => (
@@ -168,12 +168,16 @@ export function ReportsView({
               </div>
 
               {stores.length > 0 && (
-                <Field label={t('reports.storeFilter')} htmlFor="report-store">
+                <Field
+                  label={t('reports.storeFilter')}
+                  htmlFor="report-store"
+                  className="min-w-0 w-full sm:w-auto"
+                >
                   <Select
                     id="report-store"
                     name="store"
                     defaultValue={storeId ?? ''}
-                    className="h-11 w-auto min-w-44"
+                    className="h-11 w-full min-w-0 sm:w-auto sm:min-w-44"
                   >
                     <option value="">{t('reports.allStores')}</option>
                     {stores.map((store) => (

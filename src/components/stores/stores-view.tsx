@@ -137,20 +137,20 @@ export function StoresView({
           {stores.map((store) => {
             const geofenceOn = store.latitude !== null && store.longitude !== null;
             return (
-              <Card key={store.id} className="flex flex-col">
-                <CardContent className="flex flex-1 flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                          <StoreIcon className="size-4" aria-hidden />
-                        </span>
-                        <div className="min-w-0">
-                          <h2 className="truncate text-base font-semibold">{store.name}</h2>
-                          <p className="text-xs text-muted">
-                            {t('common.createdAt')}: {formatDate(store.created_at, locale)}
-                          </p>
-                        </div>
+              <Card key={store.id} className="flex min-w-0 flex-col">
+                <CardContent className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                        <StoreIcon className="size-4" aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-base leading-snug font-semibold break-words">
+                          {store.name}
+                        </h2>
+                        <p className="text-xs text-muted">
+                          {t('common.createdAt')}: {formatDate(store.created_at, locale)}
+                        </p>
                       </div>
                     </div>
                     <Badge tone={store.is_active ? 'success' : 'neutral'}>
@@ -158,37 +158,37 @@ export function StoresView({
                     </Badge>
                   </div>
 
-                  <dl className="mt-4 space-y-2 text-sm">
+                  <dl className="mt-4 min-w-0 space-y-2 text-sm">
                     {store.address && (
                       <div className="flex items-start gap-2">
                         <MapPin className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-                        <dd className="text-muted">{store.address}</dd>
+                        <dd className="min-w-0 text-muted break-words">{store.address}</dd>
                       </div>
                     )}
                     {store.phone && (
-                      <div className="flex items-center gap-2">
-                        <Phone className="size-4 shrink-0 text-muted" aria-hidden />
-                        <dd className="text-muted">{store.phone}</dd>
+                      <div className="flex items-start gap-2">
+                        <Phone className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                        <dd className="min-w-0 text-muted break-words">{store.phone}</dd>
                       </div>
                     )}
-                    <div className="flex items-center gap-2">
-                      <Clock className="size-4 shrink-0 text-muted" aria-hidden />
-                      <dd className="text-muted">
+                    <div className="flex items-start gap-2">
+                      <Clock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                      <dd className="min-w-0 text-muted break-words">
                         {store.work_start_time.slice(0, 5)} – {store.work_end_time.slice(0, 5)} ·{' '}
                         {store.timezone}
                       </dd>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Radar className="size-4 shrink-0 text-muted" aria-hidden />
-                      <dd className="text-muted">
+                    <div className="flex items-start gap-2">
+                      <Radar className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                      <dd className="min-w-0 text-muted break-words">
                         {geofenceOn
                           ? t('stores.geofenceOn', { radius: store.geofence_radius_m })
                           : t('stores.geofenceOff')}
                       </dd>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Users className="size-4 shrink-0 text-muted" aria-hidden />
-                      <dd className="text-muted">
+                    <div className="flex items-start gap-2">
+                      <Users className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                      <dd className="min-w-0 text-muted break-words">
                         {t('stores.membersCount', { count: memberCounts[store.id] ?? 0 })}
                       </dd>
                     </div>

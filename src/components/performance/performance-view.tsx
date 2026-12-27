@@ -198,7 +198,7 @@ export function PerformanceView({
           <Input id="perf-to" name="to" type="date" defaultValue={to} className="h-11 w-auto" />
         </div>
         {canManage && stores.length > 0 && (
-          <div>
+          <div className="min-w-0 w-full sm:w-auto">
             <label htmlFor="perf-store" className="mb-1 block text-[11px] font-semibold text-muted uppercase">
               {t('common.store')}
             </label>
@@ -206,7 +206,7 @@ export function PerformanceView({
               id="perf-store"
               name="store"
               defaultValue={storeId ?? ''}
-              className="h-11 w-auto min-w-40"
+              className="h-11 w-full min-w-0 sm:w-auto sm:min-w-40"
             >
               <option value="">{t('dashboard.allStores')}</option>
               {stores.map((store) => (
