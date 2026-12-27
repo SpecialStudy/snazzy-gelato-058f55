@@ -7,7 +7,8 @@ import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
-import { Button, FormBanner, type ButtonProps } from '@/components/ui/primitives';
+import { SheetFooterButton } from '@/components/ui/sheet';
+import { FormBanner, type ButtonProps } from '@/components/ui/primitives';
 import type { ActionResult } from '@/lib/action-result';
 import { cn } from '@/lib/utils';
 
@@ -207,7 +208,7 @@ export function ActionMenu({
         size="sm"
         footer={
           <>
-            <Button
+            <SheetFooterButton
               variant="outline"
               onClick={() => {
                 setConfirming(null);
@@ -216,14 +217,14 @@ export function ActionMenu({
               disabled={pending}
             >
               {t('common.cancel')}
-            </Button>
-            <Button
+            </SheetFooterButton>
+            <SheetFooterButton
               variant={confirming?.confirmVariant ?? 'danger'}
               onClick={() => confirming && run(confirming, true)}
               loading={pending}
             >
               {confirming?.confirmLabel ?? t('common.confirm')}
-            </Button>
+            </SheetFooterButton>
           </>
         }
       >

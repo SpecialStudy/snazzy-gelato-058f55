@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/brand';
 import { SignOutButton } from '@/components/auth/sign-out-button';
+import { AppBottomSheet, SheetFooter } from '@/components/ui/sheet';
 import { updateLocaleAction, updateThemeAction } from '@/actions/preferences';
 import { createClient } from '@/lib/supabase/client';
 import type { Dictionary } from '@/i18n';
@@ -131,26 +132,6 @@ export function AppShell({
       if (supabase && channel) void supabase.removeChannel(channel);
     };
   }, [user.id, refreshUnread]);
-
-  // Lock page scroll while the mobile sheet is open.
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [mobileOpen]);
-
-  // Close the mobile sheet with Escape.
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileOpenPath(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [mobileOpen]);
 
   return (
     <div className="min-h-dvh bg-background">
@@ -476,20 +457,15 @@ function MobileSheet({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden">
-      <div
-        className="animate-fade absolute inset-0 bg-[#05040a]/65 backdrop-blur-[3px]"
-        onClick={onClose}
-        aria-hidden
-      />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label={dict.nav.more}
-        className="animate-sheet-up absolute inset-x-0 bottom-0 flex max-h-[90dvh] flex-col overflow-hidden rounded-t-[32px] border-t border-border bg-surface shadow-[0_-24px_60px_-20px_rgba(5,4,10,0.65)]"
-      >
-        <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border-strong" aria-hidden />
-        <div className="flex shrink-0 items-center gap-3 px-5 pt-3 pb-4">
+    <AppBottomSheet
+      open
+      onClose={onClose}
+      ariaLabel={dict.nav.more}
+      size="md"
+      hiddenFromDesktop
+      bodyClassName="no-scrollbar"
+      header={
+        <div className="flex shrink-0 items-center gap-3 px-5 pt-2 pb-4">
           <Link
             href="/profile"
             onClick={onClose}
@@ -515,30 +491,9 @@ function MobileSheet({
             <X className="size-5" aria-hidden />
           </button>
         </div>
-
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-          {sections.map((section) => (
-            <div key={section.labelKey} className="mb-4 last:mb-1">
-              <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
-                {dict.nav[section.labelKey]}
-              </p>
-              <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                {section.items.map((item) => (
-                  <SheetLink
-                    key={`${item.href}:${item.labelKey}`}
-                    item={item}
-                    active={matchesPath(pathname, item.href)}
-                    dict={dict}
-                    unread={unread}
-                    onSelect={onClose}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="shrink-0 space-y-2.5 border-t border-border bg-surface px-4 pt-3 pb-[max(env(safe-area-inset-bottom),1rem)]">
+      }
+      footer={
+        <SheetFooter stacked className="bg-surface">
           <div className="flex items-center gap-2">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-muted">
               <Globe className="size-4" aria-hidden />
@@ -600,9 +555,29 @@ function MobileSheet({
             <LogOut className="size-4" aria-hidden />
             {dict.common.logout}
           </SignOutButton>
+        </SheetFooter>
+      }
+    >
+      {sections.map((section) => (
+        <div key={section.labelKey} className="mb-4 last:mb-1">
+          <p className="px-1 pb-2 text-[10px] font-semibold tracking-[0.14em] text-muted uppercase">
+            {dict.nav[section.labelKey]}
+          </p>
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+            {section.items.map((item) => (
+              <SheetLink
+                key={`${item.href}:${item.labelKey}`}
+                item={item}
+                active={matchesPath(pathname, item.href)}
+                dict={dict}
+                unread={unread}
+                onSelect={onClose}
+              />
+            ))}
+          </div>
         </div>
-      </section>
-    </div>
+      ))}
+    </AppBottomSheet>
   );
 }
 

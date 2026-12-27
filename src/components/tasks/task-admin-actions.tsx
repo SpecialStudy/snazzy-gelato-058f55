@@ -7,7 +7,8 @@ import { Ban, MoreHorizontal, Pencil } from 'lucide-react';
 import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
-import { Button, FormBanner } from '@/components/ui/primitives';
+import { SheetFooterButton } from '@/components/ui/sheet';
+import { FormBanner } from '@/components/ui/primitives';
 import { cancelTaskAction } from '@/actions/tasks';
 
 /**
@@ -123,12 +124,16 @@ export function TaskAdminActions({
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
+            <SheetFooterButton
+              variant="outline"
+              onClick={() => setConfirming(false)}
+              disabled={pending}
+            >
               {t('common.cancel')}
-            </Button>
-            <Button variant="danger" onClick={cancel} loading={pending}>
+            </SheetFooterButton>
+            <SheetFooterButton variant="danger" onClick={cancel} loading={pending}>
               {t('tasks.cancelTask')}
-            </Button>
+            </SheetFooterButton>
           </>
         }
       >

@@ -18,6 +18,7 @@ import {
 import { useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
+import { SheetFooterButton } from '@/components/ui/sheet';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -314,12 +315,12 @@ function StoreFormModal({ store, onClose }: { store: Store | null; onClose: () =
       size="lg"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <SheetFooterButton variant="outline" onClick={onClose} disabled={isSubmitting}>
             {t('common.cancel')}
-          </Button>
-          <Button type="submit" form="store-form" loading={isSubmitting}>
+          </SheetFooterButton>
+          <SheetFooterButton type="submit" form="store-form" loading={isSubmitting}>
             {isSubmitting ? t('common.saving') : t('common.save')}
-          </Button>
+          </SheetFooterButton>
         </>
       }
     >

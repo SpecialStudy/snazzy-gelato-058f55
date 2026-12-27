@@ -17,6 +17,7 @@ import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import type { TranslationKey, Translator } from '@/i18n';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
+import { SheetFooterButton } from '@/components/ui/sheet';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { ADJUSTMENT_TONE, Badge } from '@/components/ui/badge';
 import { StatCard } from '@/components/ui/stat-card';
@@ -744,17 +745,17 @@ function ReviewAdjustmentModal({
       size="sm"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <SheetFooterButton variant="outline" onClick={onClose} disabled={pending}>
             {t('common.cancel')}
-          </Button>
-          <Button
+          </SheetFooterButton>
+          <SheetFooterButton
             variant={decision === 'approve' ? 'success' : 'danger'}
             onClick={submit}
             loading={pending}
             disabled={pending}
           >
             {t(decision === 'approve' ? 'bonuses.approve' : 'bonuses.reject')}
-          </Button>
+          </SheetFooterButton>
         </>
       }
     >
@@ -886,12 +887,12 @@ function RuleFormModal({
       size="lg"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <SheetFooterButton variant="outline" onClick={onClose} disabled={isSubmitting}>
             {t('common.cancel')}
-          </Button>
-          <Button type="submit" form="rule-form" loading={isSubmitting}>
+          </SheetFooterButton>
+          <SheetFooterButton type="submit" form="rule-form" loading={isSubmitting}>
             {isSubmitting ? t('common.saving') : t('common.save')}
-          </Button>
+          </SheetFooterButton>
         </>
       }
     >
@@ -1136,12 +1137,12 @@ function ProposeAdjustmentModal({
       size="lg"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <SheetFooterButton variant="outline" onClick={onClose} disabled={pending}>
             {t('common.cancel')}
-          </Button>
-          <Button onClick={submit} loading={pending} disabled={pending || noEmployees}>
+          </SheetFooterButton>
+          <SheetFooterButton onClick={submit} loading={pending} disabled={pending || noEmployees}>
             {pending ? t('common.submitting') : t('common.submit')}
-          </Button>
+          </SheetFooterButton>
         </>
       }
     >

@@ -6,6 +6,7 @@ import { Check, X } from 'lucide-react';
 import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Modal } from '@/components/ui/modal';
+import { SheetFooterButton } from '@/components/ui/sheet';
 import { Button, Field, FormBanner, Textarea } from '@/components/ui/primitives';
 import { reviewTaskAction } from '@/actions/tasks';
 import { formatDateTime } from '@/lib/format';
@@ -93,16 +94,16 @@ export function ReviewSubmission({
         size="md"
         footer={
           <>
-            <Button variant="outline" onClick={close} disabled={pending}>
+            <SheetFooterButton variant="outline" onClick={close} disabled={pending}>
               {t('common.cancel')}
-            </Button>
-            <Button
+            </SheetFooterButton>
+            <SheetFooterButton
               variant={decision === 'approve' ? 'success' : 'danger'}
               onClick={submit}
               loading={pending}
             >
               {decision === 'approve' ? t('tasks.approve') : t('tasks.reject')}
-            </Button>
+            </SheetFooterButton>
           </>
         }
       >

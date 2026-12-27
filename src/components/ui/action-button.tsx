@@ -6,6 +6,7 @@ import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
 import { Button, type ButtonProps } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/modal';
+import { SheetFooterButton } from '@/components/ui/sheet';
 import type { ActionResult } from '@/lib/action-result';
 
 interface ActionButtonProps extends Omit<ButtonProps, 'onClick' | 'loading'> {
@@ -81,12 +82,16 @@ export function ActionButton({
           size="sm"
           footer={
             <>
-              <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
+              <SheetFooterButton
+                variant="outline"
+                onClick={() => setConfirming(false)}
+                disabled={pending}
+              >
                 {t('common.cancel')}
-              </Button>
-              <Button variant={confirmVariant} onClick={run} loading={pending}>
+              </SheetFooterButton>
+              <SheetFooterButton variant={confirmVariant} onClick={run} loading={pending}>
                 {confirmLabel ?? t('common.confirm')}
-              </Button>
+              </SheetFooterButton>
             </>
           }
         >
