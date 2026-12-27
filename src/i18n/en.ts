@@ -249,6 +249,11 @@ const en = {
     pendingApprovalsHint: 'Submissions waiting for review',
     openTasksHint: 'Currently open tasks in your scope',
     taskStatusPeriod: 'Status of tasks with a deadline in the selected period',
+    allStoresOverview: 'All-store overview',
+    crossStorePerformance: 'Performance by store',
+    crossStoreHint: 'Completed and overdue tasks this month',
+    activeOfTotal: '{active} / {total} active',
+    lateTodayHint: 'Late: {count}',
   },
   stores: {
     title: 'Stores',

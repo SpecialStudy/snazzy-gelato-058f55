@@ -91,6 +91,7 @@ export function TasksView({
   currentUserId,
   initialAssigneeId,
   initialAssigneeName,
+  initialStoreId,
   initialStatus,
   initialOverdue = false,
   initialUpcoming = false,
@@ -102,6 +103,7 @@ export function TasksView({
   currentUserId: string;
   initialAssigneeId?: string;
   initialAssigneeName?: string;
+  initialStoreId?: string;
   initialStatus?: DisplayTaskStatus;
   initialOverdue?: boolean;
   initialUpcoming?: boolean;
@@ -113,7 +115,7 @@ export function TasksView({
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'all' | DisplayTaskStatus>(initialStatus ?? 'all');
   const [priority, setPriority] = useState<'all' | TaskPriority>('all');
-  const [storeId, setStoreId] = useState<string>('all');
+  const [storeId, setStoreId] = useState<string>(initialStoreId ?? 'all');
   const [assignee, setAssignee] = useState<string>(initialAssigneeId ?? 'all');
   const [overdueOnly, setOverdueOnly] = useState(initialOverdue);
   const [upcomingOnly, setUpcomingOnly] = useState(initialUpcoming);
@@ -137,6 +139,7 @@ export function TasksView({
   }, [tasks, initialAssigneeId, initialAssigneeName]);
 
   const assigneeLabel = assigneeOptions.find((option) => option.id === activeAssignee)?.name;
+  const storeLabel = stores.find((store) => store.id === storeId)?.name;
 
   const activeFilterCount =
     (status !== 'all' ? 1 : 0) +
@@ -388,6 +391,17 @@ export function TasksView({
             aria-label={t('tasks.clearFilters')}
           >
             {t('tasks.assigneeFilter', { name: assigneeLabel ?? t('common.employee') })}
+            <X className="size-3" aria-hidden />
+          </button>
+        )}
+        {storeId !== 'all' && isAdmin && (
+          <button
+            type="button"
+            onClick={() => setStoreId('all')}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-2.5 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+            aria-label={t('tasks.clearFilters')}
+          >
+            {storeLabel ?? t('common.store')}
             <X className="size-3" aria-hidden />
           </button>
         )}

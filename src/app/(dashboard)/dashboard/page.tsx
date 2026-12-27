@@ -14,6 +14,7 @@ import { requireAuth } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
 import { getDashboardData } from '@/lib/data/dashboard';
 import { EmployeeHome } from '@/components/dashboard/employee-home';
+import { SuperAdminHome } from '@/components/dashboard/superadmin-home';
 import {
   DashboardExceptionsList,
   DashboardTaskList,
@@ -38,16 +39,18 @@ const sectionTitleClass = 'text-[17px] font-bold tracking-tight sm:text-lg';
 /**
  * Asosiy (home) for all roles:
  * - employees → task-first home (date/attendance, today's tasks, counters, upcoming).
- * - store_admin / super_admin → manager home in the approved order:
- *   pending approvals → overdue tasks → today's completion → employees working →
- *   attendance exceptions → upcoming deadlines, with a single "Yangi vazifa" CTA.
- *   (super_admin cross-store overview is layered on in the dedicated admin pass.)
+ * - store_admin → manager home in the approved order: pending approvals → overdue
+ *   tasks → today's completion → employees working → attendance exceptions →
+ *   upcoming deadlines, with a single "Yangi vazifa" CTA.
+ * - super_admin → all-store overview, pending approvals and cross-store
+ *   performance; system config, reports, audit and administration stay in Yana.
  */
 export default async function DashboardPage() {
   const ctx = await requireAuth();
   const { t, locale } = await getServerI18n();
   const data = await getDashboardData(ctx, 'monthly');
   const todayLabel = formatDate(new Date(), locale);
+  const firstName = ctx.profile.full_name.trim().split(/\s+/)[0] || ctx.profile.full_name;
 
   if (ctx.role === 'employee') {
     return (
@@ -64,11 +67,19 @@ export default async function DashboardPage() {
     );
   }
 
-  const subtitle =
-    ctx.role === 'super_admin'
-      ? t('dashboard.superAdminSubtitle')
-      : t('dashboard.storeAdminSubtitle');
-  const firstName = ctx.profile.full_name.trim().split(/\s+/)[0] || ctx.profile.full_name;
+  if (ctx.role === 'super_admin') {
+    return (
+      <SuperAdminHome
+        data={data}
+        todayLabel={todayLabel}
+        firstName={firstName}
+        t={t}
+        locale={locale}
+      />
+    );
+  }
+
+  const subtitle = t('dashboard.storeAdminSubtitle');
 
   return (
     <div>

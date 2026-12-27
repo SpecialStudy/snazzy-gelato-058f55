@@ -119,7 +119,8 @@ export function getRoleMoreSections(role: UserRole): RoleNavSection[] {
   }
   return [
     { labelKey: 'sectionInsights', items: [PLANS, PERFORMANCE, BONUSES] },
-    { labelKey: 'sectionManage', items: [REPORTS, AUDIT] },
+    // Super Admin has no Davomat tab; attendance stays reachable from Yana.
+    { labelKey: 'sectionManage', items: [ATTENDANCE, REPORTS, AUDIT] },
     { labelKey: 'sectionSystem', items: [NOTIFICATION_SETTINGS, SYSTEM_SETTINGS] },
   ];
 }

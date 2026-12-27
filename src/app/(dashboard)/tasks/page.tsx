@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: 'Tasks' };
 type TasksSearchParams = {
   assignee?: string;
   status?: string;
+  store?: string;
   overdue?: string;
   upcoming?: string;
   completed?: string;
@@ -50,6 +51,8 @@ export default async function TasksPage({
   const initialOverdue = isAdmin && params.overdue === '1';
   const initialUpcoming = isAdmin && params.upcoming === '1';
   const initialCompletedToday = isAdmin && params.completed === 'today';
+  const initialStoreId =
+    isAdmin && params.store && isValidUuid(params.store) ? params.store : undefined;
 
   const [tasksRes, profilesRes, storesRes] = await Promise.all([
     supabase.from('tasks').select('*').order('deadline', { ascending: true }),
@@ -122,7 +125,7 @@ export default async function TasksPage({
       </div>
 
       <TasksView
-        key={`${initialAssigneeId ?? 'all'}|${initialStatus ?? ''}|${initialOverdue ? 'o' : ''}|${initialUpcoming ? 'u' : ''}|${initialCompletedToday ? 'c' : ''}`}
+        key={`${initialAssigneeId ?? 'all'}|${initialStoreId ?? 'all'}|${initialStatus ?? ''}|${initialOverdue ? 'o' : ''}|${initialUpcoming ? 'u' : ''}|${initialCompletedToday ? 'c' : ''}`}
         tasks={tasks}
         stores={stores}
         isAdmin={isAdmin}
@@ -131,6 +134,7 @@ export default async function TasksPage({
         initialAssigneeName={
           initialAssigneeId ? (profileNames.get(initialAssigneeId) ?? undefined) : undefined
         }
+        initialStoreId={initialStoreId}
         initialStatus={initialStatus}
         initialOverdue={initialOverdue}
         initialUpcoming={initialUpcoming}

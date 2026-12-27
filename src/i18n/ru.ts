@@ -251,6 +251,11 @@ const ru: Dictionary = {
     pendingApprovalsHint: 'Отправки, ожидающие проверки',
     openTasksHint: 'Открытые задачи в вашей зоне доступа на данный момент',
     taskStatusPeriod: 'Статусы задач со сроком в выбранном периоде',
+    allStoresOverview: 'Обзор всех магазинов',
+    crossStorePerformance: 'Эффективность по магазинам',
+    crossStoreHint: 'Выполненные и просроченные задачи за этот месяц',
+    activeOfTotal: '{active} / {total} активных',
+    lateTodayHint: 'Опоздали: {count}',
   },
   stores: {
     title: 'Магазины',

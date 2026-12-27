@@ -251,6 +251,11 @@ const uz: Dictionary = {
     pendingApprovalsHint: 'Tekshiruv kutilayotgan topshiriqlar',
     openTasksHint: 'Qamrovingizdagi hozirda ochiq vazifalar',
     taskStatusPeriod: 'Tanlangan davrda muddati tugaydigan vazifalar holati',
+    allStoresOverview: 'Barcha do‘konlar ko‘rinishi',
+    crossStorePerformance: 'Do‘konlar kesimida samaradorlik',
+    crossStoreHint: 'Joriy oyda bajarilgan va muddati o‘tgan vazifalar',
+    activeOfTotal: '{active} / {total} faol',
+    lateTodayHint: 'Kechikkanlar: {count}',
   },
   stores: {
     title: 'Do‘konlar',
