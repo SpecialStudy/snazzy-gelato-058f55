@@ -228,6 +228,8 @@ const en = {
     countOverdue: 'Overdue',
     openTask: 'Open',
     viewAllTasks: 'All tasks',
+    viewAll: 'View all',
+    noCompletedToday: 'No approved tasks today yet',
     noActiveTasks: 'No active tasks right now',
     noTodayTasks: 'No open tasks due today',
     overdueTasksHint: 'Open tasks past their deadline',

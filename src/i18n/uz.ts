@@ -230,6 +230,8 @@ const uz: Dictionary = {
     countOverdue: 'Muddati o‘tgan',
     openTask: 'Ochish',
     viewAllTasks: 'Barcha vazifalar',
+    viewAll: 'Barchasini ko‘rish',
+    noCompletedToday: 'Bugun hali tasdiqlangan vazifa yo‘q',
     noActiveTasks: 'Hozircha faol vazifalar yo‘q',
     noTodayTasks: 'Bugun uchun ochiq vazifa yo‘q',
     overdueTasksHint: 'Muddati o‘tgan va hali yopilmagan vazifalar',

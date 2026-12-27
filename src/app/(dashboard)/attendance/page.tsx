@@ -26,9 +26,17 @@ type StoreAttendanceFields = Pick<
   | 'timezone'
 >;
 
-export default async function AttendancePage() {
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
   const ctx = await requireAuth();
   const { locale } = await getServerI18n();
+  const params = await searchParams;
+  const requestedFilter =
+    params.filter === 'working' || params.filter === 'exceptions' ? params.filter : undefined;
+  const initialFilter = ctx.role !== 'employee' ? requestedFilter : undefined;
   const supabase = await createClient();
 
   const [storesRes, latestRes, historyRes] = await Promise.all([
@@ -136,11 +144,13 @@ export default async function AttendancePage() {
 
   return (
     <AttendanceView
+      key={initialFilter ?? 'all'}
       stores={stores}
       todayRecord={todayRecord}
       history={history}
       isAdmin={ctx.role !== 'employee'}
       locale={locale}
+      initialFilter={initialFilter}
     />
   );
 }

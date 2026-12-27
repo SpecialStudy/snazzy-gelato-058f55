@@ -113,6 +113,14 @@ export interface DashboardData {
   myTaskCounts: { assigned: number; completed: number; inProgress: number; overdue: number };
   /** Approved tasks whose completion date is today. */
   completedToday: number;
+  /** Approved tasks completed today, newest first (manager home block). */
+  completedTodayList: Array<{
+    id: string;
+    title: string;
+    assigneeName: string;
+    storeName: string;
+    completedAt: string;
+  }>;
   /** Approved vs open task progress for the caller's scope. */
   progress: { completed: number; open: number; percent: number | null };
   /** Employees currently on shift (checked in today, not checked out yet). */
@@ -509,12 +517,24 @@ export async function getDashboardData(
     overdue: scopedTasks.filter((task) => derivedStatus.get(task.id) === 'overdue').length,
   };
 
-  const completedToday = scopedTasks.filter(
+  const completedTodayTasks = scopedTasks.filter(
     (task) =>
       task.status === 'approved' &&
       task.completed_at &&
       dateForTimestamp(task.store_id, task.completed_at) === todayForStore(task.store_id),
-  ).length;
+  );
+  const completedToday = completedTodayTasks.length;
+  const completedTodayList = completedTodayTasks
+    .slice()
+    .sort((a, b) => new Date(b.completed_at!).getTime() - new Date(a.completed_at!).getTime())
+    .slice(0, 6)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      assigneeName: profileById.get(task.assigned_to)?.full_name ?? '—',
+      storeName: storeById.get(task.store_id)?.name ?? '—',
+      completedAt: task.completed_at!,
+    }));
 
   const progressCompleted = scopedTasks.filter((task) => task.status === 'approved').length;
   const progressOpen = scopedTasks.filter((task) => isTaskOpen(derivedStatus.get(task.id)!)).length;
@@ -598,6 +618,7 @@ export async function getDashboardData(
     myActiveTaskList,
     myTaskCounts,
     completedToday,
+    completedTodayList,
     progress,
     workingNow,
     attendanceExceptions,

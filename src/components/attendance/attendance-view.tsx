@@ -15,6 +15,7 @@ import {
   Search,
   Timer,
   Users,
+  X,
 } from 'lucide-react';
 import { resolveActionError, useI18n } from '@/components/i18n-provider';
 import { useToast } from '@/components/ui/toast';
@@ -37,7 +38,12 @@ import {
   Textarea,
 } from '@/components/ui/primitives';
 import { checkInAction, checkOutAction } from '@/actions/attendance';
-import { distanceMetres, isWithinGeofence } from '@/lib/domain';
+import {
+  dateInTimeZone,
+  distanceMetres,
+  isWithinGeofence,
+  normalizeTimeZone,
+} from '@/lib/domain';
 import { formatDate, formatDuration, formatTime } from '@/lib/format';
 import type { Locale } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -163,16 +169,22 @@ export function AttendanceView({
   history,
   isAdmin,
   locale,
+  initialFilter,
 }: {
   stores: AttendanceStoreOption[];
   todayRecord: TodayAttendance | null;
   history: AttendanceHistoryRow[];
   isAdmin: boolean;
   locale: Locale;
+  /** Manager-home deep links: today's active shifts or today's exceptions. */
+  initialFilter?: 'working' | 'exceptions';
 }) {
   const { t } = useI18n();
   const toast = useToast();
   const router = useRouter();
+  const [quickFilter, setQuickFilter] = useState<'working' | 'exceptions' | null>(
+    initialFilter ?? null,
+  );
 
   const [storeId, setStoreId] = useState(stores[0]?.id ?? '');
   const [position, setPosition] = useState<GeoPosition | null>(null);
@@ -356,10 +368,16 @@ export function AttendanceView({
     const q = search.trim().toLowerCase();
     return history.filter((row) => {
       if (filterStore !== 'all' && row.storeId !== filterStore) return false;
+      if (quickFilter) {
+        const today = dateInTimeZone(normalizeTimeZone(row.timezone), new Date());
+        if (row.workDate !== today) return false;
+        if (quickFilter === 'working' && row.checkOutTime !== null) return false;
+        if (quickFilter === 'exceptions' && !row.isLate && !row.isEarlyLeave) return false;
+      }
       if (q && !`${row.employeeName} ${row.storeName}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [history, filterStore, search]);
+  }, [history, filterStore, search, quickFilter]);
 
   const stats = useMemo(() => {
     const late = history.filter((r) => r.isLate).length;
@@ -685,6 +703,18 @@ export function AttendanceView({
           ) : (
             <>
               <div className="mb-4 flex flex-wrap items-center gap-2">
+                {quickFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickFilter(null)}
+                    className="native-tap inline-flex h-11 items-center gap-1.5 rounded-full border border-primary/30 bg-primary-soft px-3.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                  >
+                    {quickFilter === 'working'
+                      ? t('dashboard.workingNow')
+                      : t('dashboard.attendanceExceptions')}
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                )}
                 <div className="relative min-w-48 flex-1 sm:max-w-xs">
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
@@ -726,7 +756,13 @@ export function AttendanceView({
               </div>
 
               {filteredHistory.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted">{t('common.noData')}</p>
+                <p className="py-8 text-center text-sm text-muted">
+                  {quickFilter === 'working'
+                    ? t('dashboard.noWorkingNow')
+                    : quickFilter === 'exceptions'
+                      ? t('dashboard.noAttendanceExceptions')
+                      : t('common.noData')}
+                </p>
               ) : (
                 <>
                   {/* Mobile: history cards (no horizontal scroll) */}

@@ -230,6 +230,8 @@ const ru: Dictionary = {
     countOverdue: 'Просрочено',
     openTask: 'Открыть',
     viewAllTasks: 'Все задачи',
+    viewAll: 'Смотреть все',
+    noCompletedToday: 'Сегодня пока нет подтверждённых задач',
     noActiveTasks: 'Сейчас нет активных задач',
     noTodayTasks: 'На сегодня открытых задач нет',
     overdueTasksHint: 'Открытые задачи с истёкшим сроком',
