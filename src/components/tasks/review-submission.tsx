@@ -71,12 +71,12 @@ export function ReviewSubmission({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="success" onClick={() => open('approve')}>
-          <Check className="size-3.5" aria-hidden />
+        <Button size="md" variant="success" className="min-w-32 flex-1 sm:flex-none" onClick={() => open('approve')}>
+          <Check className="size-4" aria-hidden />
           {t('tasks.approve')}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => open('reject')}>
-          <X className="size-3.5" aria-hidden />
+        <Button size="md" variant="outline" className="min-w-32 flex-1 sm:flex-none" onClick={() => open('reject')}>
+          <X className="size-4" aria-hidden />
           {t('tasks.reject')}
         </Button>
       </div>

@@ -33,6 +33,7 @@ import { Badge, PRIORITY_TONE, TASK_STATUS_TONE } from '@/components/ui/badge';
 import { TaskWorkflow } from '@/components/tasks/task-workflow';
 import { TaskAdminActions } from '@/components/tasks/task-admin-actions';
 import { ReviewSubmission } from '@/components/tasks/review-submission';
+import { displayStatusAsTaskStatus, displayTaskStatus } from '@/lib/task-status';
 import { canTransition, isTaskOverdue, normalizeTimeZone } from '@/lib/domain';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import type {
@@ -134,6 +135,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   );
 
   const status: TaskStatus = isTaskOverdue(task) ? 'overdue' : task.status;
+  const displayStatus = displayTaskStatus(task);
   const isAssignee = task.assigned_to === ctx.userId;
   const isAdmin = ctx.role !== 'employee';
   const manages = ctx.role === 'super_admin' || ctx.managedStoreIds.includes(task.store_id);
@@ -182,7 +184,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Badge tone={TASK_STATUS_TONE[status]}>{t(`statuses.${status}`)}</Badge>
+        <Badge tone={TASK_STATUS_TONE[displayStatusAsTaskStatus(displayStatus)]}>
+          {t(`statuses.${displayStatus}`)}
+        </Badge>
         <Badge tone={PRIORITY_TONE[task.priority]}>{t(`priorities.${task.priority}`)}</Badge>
         {deadlinePassed && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-semibold text-danger">

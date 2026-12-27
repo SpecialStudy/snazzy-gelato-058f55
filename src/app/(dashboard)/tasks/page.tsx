@@ -5,16 +5,25 @@ import { requireAuth } from '@/lib/auth/guards';
 import { getServerI18n } from '@/lib/i18n-server';
 import { createClient } from '@/lib/supabase/server';
 import { TasksView, type TaskListItem } from '@/components/tasks/tasks-view';
-import { Button } from '@/components/ui/primitives';
 import { isValidUuid } from '@/lib/data/validators';
+import { dateInTimeZone, normalizeTimeZone } from '@/lib/domain';
+import { DISPLAY_TASK_STATUSES, type DisplayTaskStatus } from '@/lib/task-status';
 import type { Profile, Store, Task } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'Tasks' };
 
+type TasksSearchParams = {
+  assignee?: string;
+  status?: string;
+  overdue?: string;
+  upcoming?: string;
+  completed?: string;
+};
+
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ assignee?: string }>;
+  searchParams: Promise<TasksSearchParams>;
 }) {
   const ctx = await requireAuth();
   const { t } = await getServerI18n();
@@ -31,10 +40,21 @@ export default async function TasksPage({
       ? requestedAssignee
       : undefined;
 
+  // Dashboard deep links (?overdue=1, ?upcoming=1, ?completed=today) and
+  // ?status=<display status>. Only managers get the extra scoped views;
+  // employees always land on their own task list.
+  const initialStatus: DisplayTaskStatus | undefined =
+    params.status && (DISPLAY_TASK_STATUSES as string[]).includes(params.status)
+      ? (params.status as DisplayTaskStatus)
+      : undefined;
+  const initialOverdue = isAdmin && params.overdue === '1';
+  const initialUpcoming = isAdmin && params.upcoming === '1';
+  const initialCompletedToday = isAdmin && params.completed === 'today';
+
   const [tasksRes, profilesRes, storesRes] = await Promise.all([
     supabase.from('tasks').select('*').order('deadline', { ascending: true }),
     supabase.from('profiles').select('id, full_name'),
-    supabase.from('stores').select('id, name'),
+    supabase.from('stores').select('id, name, timezone'),
   ]);
 
   for (const [label, res] of [
@@ -51,55 +71,70 @@ export default async function TasksPage({
       p.full_name,
     ]),
   );
-  const storeNames = new Map(
-    ((storesRes.data ?? []) as Array<Pick<Store, 'id' | 'name'>>).map((s) => [s.id, s.name]),
-  );
+  const storeRows = (storesRes.data ?? []) as Array<Pick<Store, 'id' | 'name' | 'timezone'>>;
+  const storeNames = new Map(storeRows.map((s) => [s.id, s.name]));
+  const storeTimezones = new Map(storeRows.map((s) => [s.id, normalizeTimeZone(s.timezone)]));
 
-  const tasks: TaskListItem[] = ((tasksRes.data ?? []) as Task[]).map((task) => ({
-    id: task.id,
-    title: task.title,
-    status: task.status,
-    priority: task.priority,
-    deadline: task.deadline,
-    storeId: task.store_id,
-    storeName: storeNames.get(task.store_id) ?? '—',
-    assigneeName: profileNames.get(task.assigned_to) ?? '—',
-    assignedTo: task.assigned_to,
-  }));
+  const now = new Date();
+  const tasks: TaskListItem[] = ((tasksRes.data ?? []) as Task[]).map((task) => {
+    const timezone = storeTimezones.get(task.store_id) ?? 'UTC';
+    const completedToday = Boolean(
+      task.status === 'approved' &&
+        task.completed_at &&
+        dateInTimeZone(timezone, new Date(task.completed_at)) === dateInTimeZone(timezone, now),
+    );
+    return {
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      priority: task.priority,
+      deadline: task.deadline,
+      storeId: task.store_id,
+      storeName: storeNames.get(task.store_id) ?? '—',
+      assigneeName: profileNames.get(task.assigned_to) ?? '—',
+      assignedTo: task.assigned_to,
+      completedToday,
+    };
+  });
 
-  const stores = [...storeNames.entries()].map(([id, name]) => ({ id, name }));
+  const stores = storeRows.map(({ id, name }) => ({ id, name }));
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6 sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.7rem]">
+          <h1 className="text-[1.65rem] leading-tight font-bold tracking-[-0.035em] sm:text-[2.05rem]">
             {isAdmin ? t('tasks.title') : t('tasks.myTasksTitle')}
           </h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted sm:text-sm">
             {isAdmin ? t('tasks.subtitle') : t('tasks.myTasksSubtitle')}
           </p>
         </div>
         {isAdmin && (
-          <Link href="/tasks/new" className="native-tap">
-            <Button size="sm">
-              <Plus className="size-4" aria-hidden />
-              {t('tasks.newTask')}
-            </Button>
+          <Link
+            href="/tasks/new"
+            className="native-tap inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_14px_28px_-16px_color-mix(in_oklab,var(--primary)_90%,transparent)] transition hover:bg-primary-hover active:scale-[0.97]"
+          >
+            <Plus className="size-4" aria-hidden />
+            {t('tasks.newTask')}
           </Link>
         )}
       </div>
 
       <TasksView
-        key={initialAssigneeId ?? 'all'}
+        key={`${initialAssigneeId ?? 'all'}|${initialStatus ?? ''}|${initialOverdue ? 'o' : ''}|${initialUpcoming ? 'u' : ''}|${initialCompletedToday ? 'c' : ''}`}
         tasks={tasks}
         stores={stores}
         isAdmin={isAdmin}
         currentUserId={ctx.userId}
         initialAssigneeId={initialAssigneeId}
         initialAssigneeName={
-          initialAssigneeId ? profileNames.get(initialAssigneeId) ?? undefined : undefined
+          initialAssigneeId ? (profileNames.get(initialAssigneeId) ?? undefined) : undefined
         }
+        initialStatus={initialStatus}
+        initialOverdue={initialOverdue}
+        initialUpcoming={initialUpcoming}
+        initialCompletedToday={initialCompletedToday}
       />
     </div>
   );
